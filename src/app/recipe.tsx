@@ -147,7 +147,7 @@ export default function RecipeScreen() {
               }
             />
           </ScrollView>
-          <FoodDetailSheet food={picked} actionLabel="Add to recipe" onClose={() => setPicked(null)} onConfirm={addIngredient} />
+          <FoodDetailSheet inline food={picked} actionLabel="Add to recipe" onClose={() => setPicked(null)} onConfirm={addIngredient} />
         </SafeAreaView>
       </Modal>
     </Screen>
