@@ -13,9 +13,13 @@ export function FoodDetailSheet({
   actionLabel,
   onClose,
   onConfirm,
+  inline = false,
 }: {
   food: FoodItem | null;
   actionLabel: string;
+  /** Draw on top of the current screen instead of opening its own Modal. Use it inside another Modal:
+   * on iPhone, closing a Modal while a second one is open on top of it leaves the whole screen black. */
+  inline?: boolean;
   onClose: () => void;
   onConfirm: (p: PickedFood) => void;
 }) {
@@ -45,9 +49,8 @@ export function FoodDetailSheet({
     setQtyText(String(Math.max(0, +(qty + by).toFixed(2))));
   };
 
-  return (
-    <Modal visible transparent animationType="slide" onRequestClose={onClose}>
-      <KeyboardAvoidingView style={styles.backdrop} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+  const body = (
+      <KeyboardAvoidingView style={[styles.backdrop, inline && StyleSheet.absoluteFill]} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel="Close" />
         <View style={styles.sheet}>
           <Text style={styles.title}>{food.name}</Text>
@@ -103,6 +106,11 @@ export function FoodDetailSheet({
           </Pressable>
         </View>
       </KeyboardAvoidingView>
+  );
+  if (inline) return body;
+  return (
+    <Modal visible transparent animationType="slide" onRequestClose={onClose}>
+      {body}
     </Modal>
   );
 }
