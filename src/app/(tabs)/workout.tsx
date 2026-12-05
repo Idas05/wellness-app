@@ -18,6 +18,7 @@ import {
   type HistoryEntry,
   type LoggedSet,
 } from '../../lib/workout';
+import { daysSinceLast, loadEntries, series, type BodyEntry } from '../../lib/body';
 
 export default function WorkoutScreen() {
   const [profile, setProfile] = useState<CalorieProfile | null | undefined>(undefined);
@@ -28,6 +29,7 @@ export default function WorkoutScreen() {
   const [lastTimes, setLastTimes] = useState<Record<string, { date: string; sets: LoggedSet[] }>>({});
   const [open, setOpen] = useState<string | null>(null);
   const [history, setHistory] = useState<HistoryEntry[]>([]);
+  const [body, setBody] = useState<BodyEntry[]>([]);
 
   // Re-read every visit so changes made in the Cal Counter questions show up here.
   useFocusEffect(
@@ -38,6 +40,7 @@ export default function WorkoutScreen() {
       loadWorkoutDay(d).then(setLog);
       loadLastTimes(d).then(setLastTimes);
       loadHistory().then(setHistory);
+      loadEntries().then(setBody);
     }, []),
   );
 
@@ -51,6 +54,7 @@ export default function WorkoutScreen() {
     loadWorkoutDay(d).then(setLog);
     loadLastTimes(d).then(setLastTimes);
     loadHistory().then(setHistory);
+    loadEntries().then(setBody);
   }, [syncTick]);
 
   const updateSets = (name: string, sets: LoggedSet[]) => {
@@ -188,10 +192,48 @@ export default function WorkoutScreen() {
         </Pressable>
       </View>
 
+      <BodyCard entries={body} today={date} />
+
       <Pressable onPress={() => router.navigate('/calories')}>
         <Text style={styles.link}>Change my weight or goal ›</Text>
       </Pressable>
     </Screen>
+  );
+}
+
+function BodyCard({ entries, today }: { entries: BodyEntry[]; today: string }) {
+  const weights = series(entries, 'weight');
+  const latest = weights[weights.length - 1];
+  const change = weights.length > 1 ? latest.value - weights[0].value : null;
+  const since = daysSinceLast(entries, today);
+  const r = (n: number) => Math.round(n * 10) / 10;
+  return (
+    <View style={card.box}>
+      <Text style={card.heading}>Body progress</Text>
+      {latest ? (
+        <View style={styles.cardioRow}>
+          <Text style={styles.cardioMin}>{r(latest.value)}</Text>
+          <Text style={styles.cardioUnit}>lb</Text>
+          {change !== null ? (
+            <Text style={[styles.cardioWhat, { color: colors.muted, fontSize: 15 }]}>
+              {change === 0 ? 'no change' : `${change > 0 ? '+' : '−'}${r(Math.abs(change))} lb`} since {shortDate(weights[0].date)}
+            </Text>
+          ) : null}
+        </View>
+      ) : null}
+      <Text style={[styles.body, latest && { marginTop: 4, fontSize: 14, color: colors.muted }]}>
+        {since === null
+          ? 'Log your weight, measurements and a photo once a week to see how your body changes.'
+          : since === 0
+            ? 'Checked in today.'
+            : since >= 7
+              ? `Last check-in ${since} days ago. Time for this week's.`
+              : `Last check-in ${since} day${since === 1 ? '' : 's'} ago.`}
+      </Text>
+      <Pressable onPress={() => router.push('/body')} style={styles.button} accessibilityRole="button">
+        <Text style={styles.buttonText}>{since === null || since >= 7 ? 'Log this week' : 'Open body progress'}</Text>
+      </Pressable>
+    </View>
   );
 }
 
