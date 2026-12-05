@@ -1,5 +1,5 @@
 import { router, useFocusEffect } from 'expo-router';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { EatOut } from '../../components/EatOut';
 import { SyncNotice } from '../../components/SyncNotice';
@@ -100,22 +100,40 @@ export default function MealPrepScreen() {
 
   const matches = useMemo(() => (prefs ? matchRecipes(RECIPE_LIBRARY, meal, budget.recipeTarget, prefs) : []), [prefs, meal, budget.recipeTarget]);
 
-  // Every visit, and whenever what we're matching against changes: recipes you logged this week are left out,
-  // and the rest come in order of how long ago you last saw them, so each visit opens on new ones.
+  const matchesRef = useRef(matches);
+  matchesRef.current = matches;
+  // Compare preferences by content: a sync reload hands back an equal copy, which mustn't count as a change.
+  const prefsKey = prefs ? JSON.stringify(prefs) : '';
+
+  // A fresh pick only on a new visit, a different meal or changed preferences (plus the "More recipes" button).
+  // Recipes you logged this week are left out, and the rest come in order of how long ago you last saw them.
   useEffect(() => {
+    if (!prefsKey) return;
     let live = true;
     Promise.all([loadSeen(), loadLogged(), recentFoodNames(LOGGED_BREAK_DAYS)]).then(([seen, loggedAt, names]) => {
       if (!live) return;
+      const all = matchesRef.current;
       const resting = onBreak(loggedAt, names, RECIPE_LIBRARY);
-      const pool = matches.filter((m) => !resting.has(m.recipe.id));
-      setOrder(freshFirst(pool.length ? pool : matches, seen));
+      const pool = all.filter((m) => !resting.has(m.recipe.id));
+      setOrder(freshFirst(pool.length ? pool : all, seen));
       setPage(0);
       setLogged(null);
     });
     return () => {
       live = false;
     };
-  }, [matches, visit]);
+  }, [visit, meal, prefsKey]);
+
+  // Anything else (food logged, a sync from the other device): keep the same recipes in the same order and
+  // just update their portions and calories. Ones that no longer fit stay until the next visit.
+  useEffect(() => {
+    const byId = new Map(matches.map((m) => [m.recipe.id, m]));
+    setOrder((prev) => {
+      if (!prev.length) return prev;
+      const have = new Set(prev.map((s) => s.recipe.id));
+      return [...prev.map((s) => byId.get(s.recipe.id) ?? s), ...matches.filter((m) => !have.has(m.recipe.id))];
+    });
+  }, [matches]);
 
   const pages = Math.max(1, Math.ceil(order.length / PAGE));
   const shown = order.slice(page * PAGE, page * PAGE + PAGE);
