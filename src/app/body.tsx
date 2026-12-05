@@ -1,0 +1,406 @@
+import * as ImagePicker from 'expo-image-picker';
+import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
+import { router, useFocusEffect } from 'expo-router';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { ActivityIndicator, Alert, Image, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { BodyChart } from '../components/BodyChart';
+import { card, colors, Screen } from '../components/Screen';
+import { SyncNotice } from '../components/SyncNotice';
+import {
+  addPhoto,
+  daysSinceLast,
+  deleteEntry,
+  deletePhoto,
+  loadEntries,
+  loadPhotoData,
+  loadPhotos,
+  METRICS,
+  saveEntry,
+  series,
+  type BodyEntry,
+  type Metric,
+  type PhotoMeta,
+} from '../lib/body';
+import { todayKey } from '../lib/nutrition';
+import { useApp } from '../lib/store';
+
+function shortDate(d: string): string {
+  const [y, m, day] = d.split('-').map(Number);
+  return new Date(y, m - 1, day).toLocaleDateString([], { month: 'short', day: 'numeric' });
+}
+
+const fmt = (n: number) => (Math.round(n * 10) / 10).toString();
+
+function confirm(title: string, msg: string, action: string, go: () => void) {
+  if (Platform.OS === 'web') {
+    if (window.confirm(`${title}\n\n${msg}`)) go();
+  } else {
+    Alert.alert(title, msg, [
+      { text: 'Cancel', style: 'cancel' },
+      { text: action, style: 'destructive', onPress: go },
+    ]);
+  }
+}
+
+type Draft = Record<Metric, string>;
+const emptyDraft = (): Draft => ({ weight: '', waist: '', chest: '', arms: '', hips: '', thighs: '' });
+
+export default function BodyProgressScreen() {
+  const [entries, setEntries] = useState<BodyEntry[] | null>(null);
+  const [photos, setPhotos] = useState<PhotoMeta[]>([]);
+  const [draft, setDraft] = useState<Draft>(emptyDraft());
+  const [metric, setMetric] = useState<Metric>('weight');
+  const [saved, setSaved] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [viewing, setViewing] = useState<PhotoMeta | null>(null);
+  const today = todayKey();
+  const lastEdit = useRef(0);
+
+  const fillDraft = (list: BodyEntry[]) => {
+    const mine = list.find((e) => e.date === today);
+    const d = emptyDraft();
+    for (const m of METRICS) if (mine?.values[m.key] !== undefined) d[m.key] = String(mine.values[m.key]);
+    setDraft(d);
+  };
+
+  const reload = useCallback(() => {
+    loadEntries().then((list) => {
+      setEntries(list);
+      fillDraft(list);
+    });
+    loadPhotos().then(setPhotos);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [today]);
+
+  useFocusEffect(reload);
+
+  // A change on the other device. Skipped while you're typing, so a reload can't eat a keystroke.
+  const { syncTick } = useApp();
+  useEffect(() => {
+    if (!syncTick || Date.now() - lastEdit.current < 8000) return;
+    reload();
+  }, [syncTick, reload]);
+
+  const back = () => (router.canGoBack() ? router.back() : router.navigate('/workout'));
+
+  const list = entries ?? [];
+  const todays = list.find((e) => e.date === today);
+  const before = list.filter((e) => e.date !== today);
+  const lastValue = (m: Metric) => {
+    for (let i = before.length - 1; i >= 0; i--) if (before[i].values[m] !== undefined) return before[i].values[m];
+    return undefined;
+  };
+  const hasInput = METRICS.some((m) => parseFloat(draft[m.key]) > 0);
+
+  const save = async () => {
+    const values: Partial<Record<Metric, number>> = {};
+    for (const m of METRICS) {
+      const n = parseFloat(draft[m.key]);
+      if (n > 0) values[m.key] = n;
+    }
+    if (!Object.keys(values).length) return;
+    lastEdit.current = 0;
+    setEntries(await saveEntry(today, values));
+    setSaved(true);
+    setTimeout(() => setSaved(false), 2500);
+  };
+
+  const remove = (e: BodyEntry) =>
+    confirm('Delete this entry?', `${shortDate(e.date)} will be removed from your body progress.`, 'Delete', async () => {
+      const next = await deleteEntry(e.date);
+      setEntries(next);
+      if (e.date === today) setDraft(emptyDraft());
+    });
+
+  const pickPhoto = async (camera: boolean) => {
+    setError(null);
+    try {
+      if (camera) {
+        const perm = await ImagePicker.requestCameraPermissionsAsync();
+        if (!perm.granted) {
+          setError('Camera access is off. Turn it on for Expo Go in iPhone Settings to take photos here.');
+          return;
+        }
+      }
+      const opts: ImagePicker.ImagePickerOptions = { mediaTypes: ['images'], quality: 1 };
+      const res = camera ? await ImagePicker.launchCameraAsync(opts) : await ImagePicker.launchImageLibraryAsync(opts);
+      if (res.canceled || !res.assets?.length) return;
+      setBusy(true);
+      const asset = res.assets[0];
+      // Shrink to a small JPEG so it syncs quickly and doesn't fill up storage.
+      const ctx = ImageManipulator.manipulate(asset.uri);
+      if ((asset.width || 0) > 600) ctx.resize({ width: 600 });
+      const img = await ctx.renderAsync();
+      const out = await img.saveAsync({ compress: 0.55, format: SaveFormat.JPEG, base64: true });
+      if (!out.base64) throw new Error('Could not read that photo.');
+      const next = await addPhoto(today, `data:image/jpeg;base64,${out.base64}`);
+      setPhotos(next.sort((a, b) => a.date.localeCompare(b.date) || a.addedAt.localeCompare(b.addedAt)));
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Could not add that photo.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const removePhoto = (p: PhotoMeta) =>
+    confirm('Delete this photo?', `The photo from ${shortDate(p.date)} will be removed from your phone and the website.`, 'Delete', async () => {
+      setViewing(null);
+      setPhotos(await deletePhoto(p.id));
+    });
+
+  const points = series(list, metric);
+  const info = METRICS.find((m) => m.key === metric)!;
+  const change = points.length > 1 ? points[points.length - 1].value - points[0].value : null;
+  const since = daysSinceLast(list, today);
+
+  return (
+    <Screen title="Body progress" subtitle="Weekly weigh-in, measurements and photos">
+      <Pressable onPress={back} style={styles.back} accessibilityRole="link">
+        <Text style={styles.backText}>‹ Back to Workout</Text>
+      </Pressable>
+      <SyncNotice />
+
+      {entries ? (
+        <View style={[card.box, styles.nudge]}>
+          <Text style={styles.nudgeText}>
+            {todays
+              ? 'Checked in today. Next one in a week.'
+              : since === null
+                ? 'Start with today: weigh yourself in the morning, before eating, and take a quick photo.'
+                : since >= 7
+                  ? `It's been ${since} days since your last check-in. Time for this week's.`
+                  : `Last check-in ${since} day${since === 1 ? '' : 's'} ago. Next one in ${7 - since} day${7 - since === 1 ? '' : 's'}.`}
+          </Text>
+        </View>
+      ) : null}
+
+      <View style={card.box}>
+        <Text style={card.heading}>{todays ? "Today's check-in" : 'Log today'}</Text>
+        <View style={styles.grid}>
+          {METRICS.map((m) => {
+            const last = lastValue(m.key);
+            return (
+              <View key={m.key} style={styles.field}>
+                <Text style={styles.fieldLabel}>
+                  {m.label} <Text style={styles.fieldUnit}>({m.unit})</Text>
+                </Text>
+                <TextInput
+                  value={draft[m.key]}
+                  onChangeText={(t) => {
+                    lastEdit.current = Date.now();
+                    setDraft((d) => ({ ...d, [m.key]: t.replace(/[^0-9.]/g, '') }));
+                  }}
+                  placeholder={last !== undefined ? `Last: ${fmt(last)}` : m.unit}
+                  placeholderTextColor="#5B6680"
+                  keyboardType="decimal-pad"
+                  accessibilityLabel={`${m.label} in ${m.unit === 'lb' ? 'pounds' : 'inches'}`}
+                  style={styles.input}
+                />
+              </View>
+            );
+          })}
+        </View>
+        <Text style={styles.hint}>Fill in whatever you measured. Measure around the widest part, tape snug but not tight.</Text>
+        <Pressable
+          onPress={save}
+          disabled={!hasInput}
+          style={[styles.button, !hasInput && { opacity: 0.4 }]}
+          accessibilityRole="button"
+        >
+          <Text style={styles.buttonText}>{saved ? 'Saved ✓' : todays ? "Update today's check-in" : 'Save check-in'}</Text>
+        </Pressable>
+      </View>
+
+      <View style={card.box}>
+        <Text style={card.heading}>Trend</Text>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
+          {METRICS.map((m) => {
+            const on = metric === m.key;
+            return (
+              <Pressable
+                key={m.key}
+                onPress={() => setMetric(m.key)}
+                accessibilityRole="tab"
+                accessibilityState={{ selected: on }}
+                style={[styles.chip, on && styles.chipOn]}
+              >
+                <Text style={[styles.chipText, on && { color: '#fff' }]}>{m.label}</Text>
+              </Pressable>
+            );
+          })}
+        </ScrollView>
+        <BodyChart key={metric} points={points} unit={info.unit} label={info.label} />
+        {change !== null ? (
+          <Text style={styles.change}>
+            {change === 0 ? 'No change' : `${change > 0 ? '+' : '−'}${fmt(Math.abs(change))} ${info.unit}`} since {shortDate(points[0].date)}
+          </Text>
+        ) : null}
+      </View>
+
+      <View style={card.box}>
+        <Text style={card.heading}>Progress photos</Text>
+        <View style={styles.photoBtns}>
+          {Platform.OS !== 'web' ? (
+            <Pressable onPress={() => pickPhoto(true)} disabled={busy} style={[styles.smallBtn, styles.primaryBtn]} accessibilityRole="button">
+              <Text style={[styles.smallBtnText, { color: '#fff' }]}>Take photo</Text>
+            </Pressable>
+          ) : null}
+          <Pressable
+            onPress={() => pickPhoto(false)}
+            disabled={busy}
+            style={[styles.smallBtn, Platform.OS === 'web' && styles.primaryBtn]}
+            accessibilityRole="button"
+          >
+            <Text style={[styles.smallBtnText, Platform.OS === 'web' && { color: '#fff' }]}>
+              {Platform.OS === 'web' ? 'Add photo' : 'Choose from library'}
+            </Text>
+          </Pressable>
+          {busy ? <ActivityIndicator color={colors.link} /> : null}
+        </View>
+        {error ? <Text style={styles.error}>{error}</Text> : null}
+        <Text style={styles.hint}>Same spot, same light, same pose each week makes the change easier to see. Photos stay private to your account.</Text>
+
+        {photos.length >= 2 ? (
+          <>
+            <Text style={styles.sub}>First vs latest</Text>
+            <View style={styles.compare}>
+              {[photos[0], photos[photos.length - 1]].map((p) => (
+                <Pressable key={p.id} onPress={() => setViewing(p)} style={{ flex: 1 }}>
+                  <PhotoThumb id={p.id} style={styles.compareImg} />
+                  <Text style={styles.photoDate}>{shortDate(p.date)}</Text>
+                </Pressable>
+              ))}
+            </View>
+          </>
+        ) : null}
+
+        {photos.length ? (
+          <>
+            <Text style={styles.sub}>All photos</Text>
+            <View style={styles.photoGrid}>
+              {[...photos].reverse().map((p) => (
+                <Pressable key={p.id} onPress={() => setViewing(p)} style={styles.gridCell} accessibilityLabel={`Photo from ${shortDate(p.date)}`}>
+                  <PhotoThumb id={p.id} style={styles.gridImg} />
+                  <Text style={styles.photoDate}>{shortDate(p.date)}</Text>
+                </Pressable>
+              ))}
+            </View>
+          </>
+        ) : (
+          <Text style={[styles.hint, { marginTop: 10 }]}>No photos yet.</Text>
+        )}
+      </View>
+
+      {list.length ? (
+        <View style={card.box}>
+          <Text style={card.heading}>History</Text>
+          {[...list].reverse().map((e, i) => (
+            <View key={e.date} style={[styles.histRow, i === 0 && { borderTopWidth: 0 }]}>
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <Text style={styles.histDate}>{shortDate(e.date)}</Text>
+                <Text style={styles.histVals}>
+                  {METRICS.filter((m) => e.values[m.key] !== undefined)
+                    .map((m) => `${m.label} ${fmt(e.values[m.key]!)} ${m.unit}`)
+                    .join('  ·  ')}
+                </Text>
+              </View>
+              <Pressable onPress={() => remove(e)} accessibilityLabel={`Delete ${shortDate(e.date)}`} hitSlop={10}>
+                <Text style={styles.del}>Delete</Text>
+              </Pressable>
+            </View>
+          ))}
+        </View>
+      ) : null}
+
+      <Modal visible={!!viewing} transparent animationType="fade" onRequestClose={() => setViewing(null)}>
+        <View style={styles.modalBg}>
+          {viewing ? (
+            <View style={styles.modalCard}>
+              <Text style={styles.modalTitle}>{shortDate(viewing.date)}</Text>
+              <PhotoThumb id={viewing.id} style={styles.bigImg} contain />
+              <View style={styles.photoBtns}>
+                <Pressable onPress={() => removePhoto(viewing)} style={[styles.smallBtn, { borderColor: '#F87171' }]}>
+                  <Text style={[styles.smallBtnText, { color: '#F87171' }]}>Delete photo</Text>
+                </Pressable>
+                <Pressable onPress={() => setViewing(null)} style={[styles.smallBtn, styles.primaryBtn, { marginLeft: 'auto' }]}>
+                  <Text style={[styles.smallBtnText, { color: '#fff' }]}>Close</Text>
+                </Pressable>
+              </View>
+            </View>
+          ) : null}
+        </View>
+      </Modal>
+    </Screen>
+  );
+}
+
+/** Loads a photo from storage (or the account) and shows it. */
+function PhotoThumb({ id, style, contain }: { id: string; style: object; contain?: boolean }) {
+  const [uri, setUri] = useState<string | null>(null);
+  useEffect(() => {
+    let live = true;
+    loadPhotoData(id).then((d) => live && setUri(d || ''));
+    return () => {
+      live = false;
+    };
+  }, [id]);
+  if (!uri) {
+    return (
+      <View style={[style, styles.thumbEmpty]}>
+        {uri === null ? <ActivityIndicator color={colors.muted} /> : <Text style={styles.hint}>Not synced yet</Text>}
+      </View>
+    );
+  }
+  return <Image source={{ uri }} style={style} resizeMode={contain ? 'contain' : 'cover'} />;
+}
+
+const styles = StyleSheet.create({
+  back: { marginBottom: 12, alignSelf: 'flex-start' },
+  backText: { color: colors.link, fontWeight: '700', fontSize: 15 },
+  nudge: { backgroundColor: '#0F1E3A' },
+  nudgeText: { fontSize: 15, color: colors.ink, lineHeight: 21, fontWeight: '600' },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+  field: { width: '48%', flexGrow: 1 },
+  fieldLabel: { fontSize: 13, fontWeight: '700', color: colors.ink, marginBottom: 6 },
+  fieldUnit: { color: colors.muted, fontWeight: '600' },
+  input: {
+    backgroundColor: colors.field,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: colors.line,
+    paddingVertical: 10,
+    paddingHorizontal: 12,
+    fontSize: 16,
+    color: colors.ink,
+  },
+  hint: { fontSize: 13, color: colors.muted, marginTop: 10, lineHeight: 18 },
+  error: { fontSize: 14, color: '#F87171', marginTop: 10 },
+  button: { marginTop: 14, backgroundColor: colors.accent, borderRadius: 14, padding: 14, alignItems: 'center' },
+  buttonText: { color: '#fff', fontSize: 16, fontWeight: '700' },
+  chips: { gap: 8, paddingBottom: 12 },
+  chip: { paddingVertical: 8, paddingHorizontal: 14, borderRadius: 999, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.bg },
+  chipOn: { backgroundColor: colors.accent, borderColor: colors.accent },
+  chipText: { fontSize: 14, fontWeight: '600', color: colors.ink },
+  change: { fontSize: 14, color: colors.muted, fontWeight: '600', marginTop: 6 },
+  photoBtns: { flexDirection: 'row', gap: 8, alignItems: 'center', flexWrap: 'wrap' },
+  smallBtn: { paddingVertical: 10, paddingHorizontal: 14, borderRadius: 10, backgroundColor: colors.field, borderWidth: 1, borderColor: colors.line },
+  primaryBtn: { backgroundColor: colors.accent, borderColor: colors.accent },
+  smallBtnText: { fontSize: 14, fontWeight: '700', color: colors.ink },
+  sub: { fontSize: 13, fontWeight: '700', color: colors.muted, textTransform: 'uppercase', marginTop: 16, marginBottom: 8 },
+  compare: { flexDirection: 'row', gap: 10 },
+  compareImg: { width: '100%', aspectRatio: 3 / 4, borderRadius: 12, backgroundColor: colors.bg },
+  photoGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  gridCell: { width: '31%' },
+  gridImg: { width: '100%', aspectRatio: 3 / 4, borderRadius: 10, backgroundColor: colors.bg },
+  photoDate: { fontSize: 12, color: colors.muted, fontWeight: '600', marginTop: 4, textAlign: 'center' },
+  thumbEmpty: { alignItems: 'center', justifyContent: 'center' },
+  histRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10, borderTopWidth: 1, borderTopColor: colors.line },
+  histDate: { fontSize: 15, fontWeight: '700', color: colors.ink },
+  histVals: { fontSize: 13, color: colors.muted, marginTop: 2, lineHeight: 18 },
+  del: { fontSize: 13, fontWeight: '700', color: '#F87171' },
+  modalBg: { flex: 1, backgroundColor: 'rgba(0,0,0,0.85)', justifyContent: 'center', padding: 16 },
+  modalCard: { backgroundColor: colors.card, borderRadius: 18, padding: 14, borderWidth: 1, borderColor: colors.line, width: '100%', maxWidth: 560, alignSelf: 'center' },
+  modalTitle: { fontSize: 17, fontWeight: '800', color: colors.ink, marginBottom: 10 },
+  bigImg: { width: '100%', aspectRatio: 3 / 4, borderRadius: 12, backgroundColor: colors.bg, marginBottom: 12 },
+});

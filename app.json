@@ -33,6 +33,12 @@
         {
           "cameraPermission": "Wellness uses the camera to scan food barcodes."
         }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Wellness uses your photos to add body progress pictures."
+        }
       ]
     ],
     "owner": "ishandas420",
