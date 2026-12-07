@@ -1,6 +1,6 @@
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { EatOut } from '../../components/EatOut';
 import { SyncNotice } from '../../components/SyncNotice';
 import { card, colors, Screen } from '../../components/Screen';
@@ -18,6 +18,7 @@ import {
   mealNow,
   scaleIngredient,
   savePrefs,
+  searchRecipes,
   freshFirst,
   loadLogged,
   loadSeen,
@@ -37,6 +38,7 @@ import { RECIPE_LIBRARY } from '../../lib/recipeLibrary';
 import { newId } from '../../lib/reminders';
 
 const PAGE = 3;
+const SEARCH_PAGE = 10;
 
 const cap = (t: string) => t[0].toUpperCase() + t.slice(1);
 const list = (xs: string[]) => (xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`);
@@ -68,6 +70,8 @@ export default function MealPrepScreen() {
   const [logged, setLogged] = useState<string | null>(null);
   const [visit, setVisit] = useState(0);
   const [mode, setMode] = useState<'home' | 'out'>('home');
+  const [query, setQuery] = useState('');
+  const [searchShown, setSearchShown] = useState(SEARCH_PAGE);
 
   useFocusEffect(
     useCallback(() => {
@@ -99,6 +103,12 @@ export default function MealPrepScreen() {
   const nounOf = (m: MealId) => (m === 'snack' ? 'snacks' : MEALS.find((x) => x.id === m)!.label.toLowerCase());
 
   const matches = useMemo(() => (prefs ? matchRecipes(RECIPE_LIBRARY, meal, budget.recipeTarget, prefs) : []), [prefs, meal, budget.recipeTarget]);
+
+  const search = useMemo(
+    () => (prefs && query.trim() ? searchRecipes(RECIPE_LIBRARY, query, budget.recipeTarget, prefs) : null),
+    [prefs, query, budget.recipeTarget],
+  );
+  useEffect(() => setSearchShown(SEARCH_PAGE), [query]);
 
   const matchesRef = useRef(matches);
   matchesRef.current = matches;
@@ -233,6 +243,53 @@ export default function MealPrepScreen() {
         />
       ) : (
         <>
+      <View style={styles.searchBox}>
+        <Text style={styles.searchIcon}>⌕</Text>
+        <TextInput
+          value={query}
+          onChangeText={setQuery}
+          placeholder="Search recipes, like burrito"
+          placeholderTextColor="#5B6680"
+          style={styles.searchInput}
+          autoCorrect={false}
+          autoCapitalize="none"
+          returnKeyType="search"
+          accessibilityLabel="Search recipes"
+        />
+        {query ? (
+          <Pressable onPress={() => setQuery('')} hitSlop={10} accessibilityLabel="Clear search">
+            <Text style={styles.clear}>✕</Text>
+          </Pressable>
+        ) : null}
+      </View>
+
+      {search ? (
+        <>
+          <Text style={[styles.muted, { marginBottom: 10 }]}>
+            {search.results.length
+              ? `${search.results.length} recipe${search.results.length === 1 ? '' : 's'} for "${query.trim()}"${prefLabels.length ? ` that fit${search.results.length === 1 ? 's' : ''} your diet` : ''}, sized to your ${noun} target of about ${budget.recipeTarget.toLocaleString()} cal.`
+              : `No recipes for "${query.trim()}"${search.hidden ? ' fit your diet' : ''}. Try another word, like chicken, tacos or oats.`}
+            {search.hidden ? ` ${search.hidden} more ${search.hidden === 1 ? 'was' : 'were'} hidden because of your restrictions (${prefLabels.join(', ')}).` : ''}
+          </Text>
+          {search.results.slice(0, searchShown).map((s) => (
+            <RecipeCard
+              key={s.recipe.id}
+              s={s}
+              certified={certified}
+              mealLabel={mealLabel}
+              usualMeals={s.recipe.meals.includes(meal) ? undefined : s.recipe.meals.map((m) => (m === 'snack' ? 'snack' : nounOf(m))).join(' or ')}
+              logged={logged === s.recipe.id}
+              onLog={() => logIt(s)}
+            />
+          ))}
+          {search.results.length > searchShown ? (
+            <Pressable onPress={() => setSearchShown(searchShown + SEARCH_PAGE)} style={styles.refresh} accessibilityRole="button">
+              <Text style={styles.refreshText}>Show more results ({search.results.length - searchShown} left)</Text>
+            </Pressable>
+          ) : null}
+        </>
+      ) : (
+        <>
       <View style={card.box}>
         <Text style={card.heading}>{mealLabel} target</Text>
         <Text style={styles.big}>{budget.target.toLocaleString()} cal</Text>
@@ -279,11 +336,13 @@ export default function MealPrepScreen() {
       ) : null}
         </>
       )}
+        </>
+      )}
     </Screen>
   );
 }
 
-function RecipeCard({ s, certified, mealLabel, logged, onLog }: { s: Suggestion; certified: string; mealLabel: string; logged: boolean; onLog: () => void }) {
+function RecipeCard({ s, certified, mealLabel, usualMeals, logged, onLog }: { s: Suggestion; certified: string; mealLabel: string; usualMeals?: string; logged: boolean; onLog: () => void }) {
   const [open, setOpen] = useState(false);
   const r = s.recipe;
   return (
@@ -294,6 +353,7 @@ function RecipeCard({ s, certified, mealLabel, logged, onLog }: { s: Suggestion;
         {Math.round(r.fat * s.portion)} g fat · {r.mins} min
       </Text>
       <Text style={styles.portion}>Makes 1 serving, sized to your target</Text>
+      {usualMeals ? <Text style={styles.portion}>Usually a {usualMeals} recipe</Text> : null}
       {certified && r.meats.some((m) => m !== 'fish' && m !== 'shellfish') ? <Text style={styles.portion}>Use {certified}-certified {r.meats[0]}.</Text> : null}
 
       {open ? (
@@ -406,4 +466,8 @@ const styles = StyleSheet.create({
   pickText: { fontSize: 14, fontWeight: '700', color: colors.ink },
   pickHint: { fontSize: 11, color: colors.muted, marginTop: 1 },
   cancel: { fontSize: 15, color: colors.muted, fontWeight: '600' },
+  searchBox: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: colors.field, borderRadius: 14, borderWidth: 1, borderColor: colors.line, paddingHorizontal: 14, marginBottom: 14 },
+  searchIcon: { fontSize: 20, color: colors.muted },
+  searchInput: { flex: 1, minWidth: 0, paddingVertical: 14, fontSize: 16, color: colors.ink, outlineWidth: 0 },
+  clear: { fontSize: 15, color: colors.muted, padding: 4 },
 });

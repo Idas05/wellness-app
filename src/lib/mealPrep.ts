@@ -281,3 +281,47 @@ export function scaleIngredient(line: string, factor: number): string {
     return fixed ? `${pre}${amt} ${adj ?? ''}${fixed}` : all;
   });
 }
+
+// ---- Searching every recipe ----
+
+/** Lowercase words with plurals trimmed, so "burritos" finds "burrito" and "tacos" finds "taco". */
+function words(text: string): string[] {
+  return text
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .split(/[^a-z0-9]+/)
+    .filter(Boolean)
+    .map((w) => (w.length > 3 && w.endsWith('es') && /(ch|sh|x|o)es$/.test(w) ? w.slice(0, -2) : w.length > 3 && w.endsWith('s') && !w.endsWith('ss') ? w.slice(0, -1) : w));
+}
+
+export type RecipeSearch = {
+  results: Suggestion[];
+  /** Recipes that matched the words but were left out because of the diet or allergy answers. */
+  hidden: number;
+};
+
+/**
+ * Every recipe in the library, for any meal, whose name (or, failing that, ingredients) has all the typed words,
+ * keeping only the ones that fit the diet and allergy answers. Portions are sized to `target`, like the suggestions.
+ */
+export function searchRecipes(all: LibraryRecipe[], query: string, target: number, prefs: DietPrefs): RecipeSearch {
+  const q = words(query);
+  if (!q.length) return { results: [], hidden: 0 };
+  const has = (text: string[]) => q.every((w) => text.some((t) => t.startsWith(w)));
+  const scored: { s: Suggestion; rank: number }[] = [];
+  let hidden = 0;
+  for (const recipe of all) {
+    const name = words(recipe.name);
+    const rank = has(name) ? (name[0].startsWith(q[0]) ? 0 : 1) : has([...name, ...words(recipe.ingredients.join(' '))]) ? 2 : -1;
+    if (rank < 0) continue;
+    if (!fitsDiet(recipe, prefs)) {
+      hidden++;
+      continue;
+    }
+    const portion = portionFor(recipe.cal, target);
+    scored.push({ s: { recipe, portion, calories: Math.round(recipe.cal * portion) }, rank });
+  }
+  scored.sort((a, b) => a.rank - b.rank || a.s.recipe.name.localeCompare(b.s.recipe.name));
+  return { results: scored.map((x) => x.s), hidden };
+}
