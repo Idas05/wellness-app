@@ -185,6 +185,22 @@ export const TEMPLATES = {
       TEMPO(),
     ],
   },
+  // Curl up palms up, turn your palms down at the top, then lower slowly palms down.
+  // The camera can't see the grip turn, so it checks the curl itself plus a slower
+  // lowering, and the tips cover the rotation.
+  zottmanCurl: {
+    view: 'side',
+    setup: 'Put your phone to your side at waist height, about 6 ft away, with your arm and torso in frame. Hold the dumbbells palms up to start.',
+    primary: { feature: 'elbow', dir: 'down', minRom: 25 },
+    joints: ['shoulder', 'elbow', 'wrist', 'hip'],
+    checks: [
+      { id: 'squeeze', label: 'Full curl', feature: 'elbow', stat: 'min', op: '<=', target: 55, tol: 30, joint: 'elbow', tip: 'Curl palms up all the way to the top, then turn your palms to face down before you start lowering.' },
+      { id: 'stretch', label: 'Full extension', feature: 'elbow', stat: 'max', op: '>=', target: 150, tol: 25, joint: 'elbow', tip: 'Lower palms down until your arm is straight, then turn your palms back up at the bottom.' },
+      { id: 'pinned', label: 'Elbows pinned', feature: 'shoulder', stat: 'range', op: '<=', target: 20, tol: 20, joint: 'shoulder', tip: 'Keep your upper arm still at your side. Your elbow is drifting forward.' },
+      { id: 'still', label: 'No body swing', feature: 'lean', stat: 'range', op: '<=', target: 8, tol: 12, joint: 'hip', tip: 'Stand still. Don’t swing your body to curl the weight.' },
+      { ...TEMPO(2.5), tip: 'Take your time on the way down. The slow palms-down lowering is what works your forearms, so aim for about 3 seconds.' },
+    ],
+  },
   pushdown: {
     view: 'side',
     setup: 'Put your phone to your side at waist height, about 6 ft away, with your arm and torso in frame.',
@@ -393,6 +409,7 @@ const MATCHERS = [
   [/overhead.*(tricep|extension)/i, 'overheadExtension'],
   [/(reverse|underhand).*pushdown/i, 'reversePushdown'],
   [/pushdown|kickback/i, 'pushdown'],
+  [/zottman/i, 'zottmanCurl'],
   [/curl/i, 'curl'],
   [/face pull/i, 'facePull'],
   [/reverse pec|rear delt/i, 'rearFly'],
