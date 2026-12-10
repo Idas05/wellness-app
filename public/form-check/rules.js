@@ -83,6 +83,21 @@ export const TEMPLATES = {
       TEMPO(),
     ],
   },
+  // Chest-supported plate-loaded machine (iso-lateral / Hammer Strength style).
+  // The pad holds your torso, so the checks are about range, keeping your chest on
+  // the pad, and not shrugging.
+  isoRow: {
+    view: 'side',
+    setup: 'Put your phone to your side at seat height, about 6 ft away, with your arm, torso and hips in frame. Set the seat so the handles line up with your lower chest.',
+    primary: { feature: 'elbow', dir: 'down', minRom: 25 },
+    joints: ['shoulder', 'elbow', 'wrist', 'hip'],
+    checks: [
+      { id: 'squeeze', label: 'Full squeeze', feature: 'elbow', stat: 'min', op: '<=', target: 85, tol: 30, joint: 'elbow', tip: 'Drive your elbow back past your body and squeeze your shoulder blade together at the end. You can work one arm at a time on this machine.' },
+      { id: 'stretch', label: 'Full stretch', feature: 'elbow', stat: 'max', op: '>=', target: 150, tol: 25, joint: 'elbow', tip: 'Let the handles go all the way forward until your arms are straight and you feel the stretch in your back.' },
+      { id: 'still', label: 'Chest on the pad', feature: 'lean', stat: 'range', op: '<=', target: 8, tol: 12, joint: 'hip', tip: 'Keep your chest against the pad the whole rep. Don’t lean back or come off the pad to move the weight.' },
+      TEMPO(),
+    ],
+  },
   bentRow: {
     view: 'side',
     setup: 'Put your phone to your side at hip height, about 6–8 ft away, with your whole body in frame.',
@@ -384,6 +399,7 @@ const MATCHERS = [
   [/fly|flye|crossover|pec deck/i, 'fly'],
   [/lateral raise|front raise/i, 'lateralRaise'],
   [/pull-?up|chin-?up|pulldown|pullover/i, 'pulldown'],
+  [/iso-?\s?lateral row|chest-?\s?supported row|machine row/i, 'isoRow'],
   [/barbell row/i, 'bentRow'],
   [/row/i, 'row'],
   [/dip/i, 'dip'],
