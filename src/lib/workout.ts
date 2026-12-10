@@ -58,7 +58,7 @@ const PUSH_A: Move[] = [
   { name: 'Seated DB shoulder press', sets: '2 × 8–10' },
   { name: 'Incline DB press', sets: '2 × 8–10' },
   { name: 'Lateral raises', sets: '3 × 12–15' },
-  { name: 'Tricep rope pushdowns', sets: '2 × 10–12' },
+  { name: 'Reverse grip pushdowns', sets: '2 × 10–12' },
   { name: 'Overhead tricep extension', sets: '2 × 12' },
 ];
 const PULL_A: Move[] = [
