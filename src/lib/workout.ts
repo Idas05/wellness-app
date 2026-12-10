@@ -65,7 +65,7 @@ const PULL_A: Move[] = [
   { name: 'Pull-ups / lat pulldown', sets: '3 × 6–8' },
   { name: 'Iso-lateral row', sets: '2 × 8' },
   { name: 'Seated cable row', sets: '2 × 10' },
-  { name: 'Face pulls', sets: '2 × 15' },
+  { name: 'Zottman curls', sets: '3 × failure' },
   { name: 'Barbell curl', sets: '2 × 8–10' },
   { name: 'Hammer curl', sets: '2 × 12' },
 ];
