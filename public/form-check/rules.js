@@ -183,6 +183,21 @@ export const TEMPLATES = {
       TEMPO(),
     ],
   },
+  // Same movement as a pushdown with an underhand grip (palms up), so the camera
+  // checks the same joints; the setup and tips are worded for the reverse grip.
+  reversePushdown: {
+    view: 'side',
+    setup: 'Put your phone to your side at waist height, about 6 ft away, with your arm and torso in frame. Hold the bar or handles palms up, a little narrower than shoulder width.',
+    primary: { feature: 'elbow', dir: 'up', minRom: 25 },
+    joints: ['shoulder', 'elbow', 'wrist', 'hip'],
+    checks: [
+      { id: 'lockout', label: 'Full lockout', feature: 'elbow', stat: 'max', op: '>=', target: 160, tol: 25, joint: 'elbow', tip: 'Push down until your arms are completely straight, keeping your palms up and wrists in line with your forearms.' },
+      { id: 'return', label: 'Full return', feature: 'elbow', stat: 'min', op: '<=', target: 95, tol: 30, joint: 'elbow', tip: 'Let your hands come back up to about chest height each rep. Go lighter than a normal pushdown if you can’t.' },
+      { id: 'pinned', label: 'Elbows pinned', feature: 'shoulder', stat: 'range', op: '<=', target: 20, tol: 20, joint: 'shoulder', tip: 'Keep your elbows tucked at your sides. With an underhand grip they want to drift forward, so lock them in.' },
+      { id: 'still', label: 'No body swing', feature: 'lean', stat: 'range', op: '<=', target: 10, tol: 12, joint: 'hip', tip: 'Don’t lean into it. Keep your torso still.' },
+      TEMPO(),
+    ],
+  },
   overheadExtension: {
     view: 'side',
     setup: 'Put your phone to your side, about 6 ft away, so your arms overhead are in frame.',
@@ -361,6 +376,7 @@ const MATCHERS = [
   [/squat/i, 'squat'],
   [/skull/i, 'skullCrusher'],
   [/overhead.*(tricep|extension)/i, 'overheadExtension'],
+  [/(reverse|underhand).*pushdown/i, 'reversePushdown'],
   [/pushdown|kickback/i, 'pushdown'],
   [/curl/i, 'curl'],
   [/face pull/i, 'facePull'],
