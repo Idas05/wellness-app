@@ -117,7 +117,7 @@ export default function GroceryScreen() {
       {empty ? (
         <View style={card.box}>
           <Text style={styles.body}>
-            Your list is empty. In Meal Prep, open a recipe and tap "Add to grocery list". Its ingredients show up here, added up and sorted by aisle.
+            Your list is empty. In Meal Prep, open a recipe and tap "Add to grocery list". Its ingredients show up here, added up and sorted by aisle. You can also type items in below.
           </Text>
           <Pressable onPress={() => router.navigate('/meal-prep')} style={[styles.darkButton, { marginTop: 12 }]} accessibilityRole="button">
             <Text style={styles.darkText}>Find recipes</Text>
@@ -153,23 +153,22 @@ export default function GroceryScreen() {
         </View>
       ) : null}
 
-      {!empty ? (
-        <View style={styles.addRow}>
-          <TextInput
-            value={extra}
-            onChangeText={setExtra}
-            onSubmitEditing={addExtra}
-            placeholder="Add something else, like coffee"
-            placeholderTextColor="#5B6680"
-            style={styles.addInput}
-            returnKeyType="done"
-            accessibilityLabel="Add an item"
-          />
-          <Pressable onPress={addExtra} style={[styles.addBtn, !extra.trim() && { opacity: 0.5 }]} disabled={!extra.trim()} accessibilityRole="button">
-            <Text style={styles.darkText}>Add</Text>
-          </Pressable>
-        </View>
-      ) : null}
+      {/* Always there, so you can start a list by hand too. */}
+      <View style={styles.addRow}>
+        <TextInput
+          value={extra}
+          onChangeText={setExtra}
+          onSubmitEditing={addExtra}
+          placeholder="Add something else, like coffee"
+          placeholderTextColor="#5B6680"
+          style={styles.addInput}
+          returnKeyType="done"
+          accessibilityLabel="Add an item"
+        />
+        <Pressable onPress={addExtra} style={[styles.addBtn, !extra.trim() && { opacity: 0.5 }]} disabled={!extra.trim()} accessibilityRole="button">
+          <Text style={styles.darkText}>Add</Text>
+        </Pressable>
+      </View>
 
       {AISLES.map((aisle) => {
         const xs = toBuy.filter((i) => i.aisle === aisle && !pantryOnly(i));
