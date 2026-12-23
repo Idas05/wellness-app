@@ -329,6 +329,7 @@ function WorkoutCard({
         <Text style={[styles.line, { marginTop: 12 }]}>
           👟 {steps.toLocaleString()} of {STEP_GOAL.toLocaleString()} steps
           {fitness?.exercise_min != null ? ` · ${fitness.exercise_min} min exercise` : ''}
+          {fitness?.active_cal != null ? ` · ${Math.round(fitness.active_cal).toLocaleString()} active cal` : ''}
         </Text>
         <Bar value={steps} max={STEP_GOAL} color="#5BBF7A" />
       </>
