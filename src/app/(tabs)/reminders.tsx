@@ -73,6 +73,7 @@ export default function RemindersScreen() {
         <>
           <Pressable
             style={styles.fab}
+            accessibilityRole="button"
             onPress={() => {
               setEditing(null);
               setEditorOpen(true);
@@ -213,7 +214,8 @@ const styles = themed(() => StyleSheet.create({
   filters: { gap: 8, paddingVertical: 4 },
   chip: { paddingVertical: 8, paddingHorizontal: 14, borderRadius: 999, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.field },
   chipText: { fontSize: 14, color: colors.ink },
-  empty: { alignItems: 'center', marginTop: 60, paddingHorizontal: 24 },
+  // Kept near the top so the floating Add button never covers it on short phones.
+  empty: { alignItems: 'center', marginTop: 24, paddingHorizontal: 24 },
   emptyTitle: { fontSize: 18, fontWeight: '700', color: colors.ink },
   emptyText: { fontSize: 15, color: colors.muted, textAlign: 'center', marginTop: 6 },
   groupTitle: { fontSize: 15, fontWeight: '700', color: colors.muted, marginBottom: 8 },
