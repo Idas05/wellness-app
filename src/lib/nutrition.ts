@@ -67,6 +67,8 @@ export type Plan = {
   dailyCalories: number;
   maintenance: number;
   weeksToGoal: number | null;
+  /** Losing weight, but the usual cut would go below the safe minimum, so the plan stops at that minimum. */
+  floored?: boolean;
 };
 
 const LOSE_PER_DAY = 500; // about 1 lb a week
@@ -84,6 +86,7 @@ export function calculatePlan(p: CalorieProfile): Plan {
   if (Math.abs(diff) < 1) return { goal: 'maintain', dailyCalories: maintenance, maintenance, weeksToGoal: null };
 
   if (diff < 0) {
+    const floored = maintenance - LOSE_PER_DAY < MIN_CALORIES[p.sex];
     const daily = Math.max(maintenance - LOSE_PER_DAY, MIN_CALORIES[p.sex]);
     const perWeekLb = ((maintenance - daily) * 7) / 3500;
     return {
@@ -91,6 +94,7 @@ export function calculatePlan(p: CalorieProfile): Plan {
       dailyCalories: daily,
       maintenance,
       weeksToGoal: perWeekLb > 0 ? Math.ceil(-diff / perWeekLb) : null,
+      floored,
     };
   }
   return {
@@ -111,6 +115,8 @@ async function loadLocalProfile(): Promise<CalorieProfile | null> {
 }
 
 const PROFILE_STAMP = `${PROFILE_KEY}.changedAt`;
+/** When this device's goal last matched the account (so signing out can tell if a change hasn't uploaded). */
+const PROFILE_SYNCED = `${PROFILE_KEY}.syncedAt`;
 
 /**
  * Your goal, from your account when signed in (so phone and web match), else from this device.
@@ -131,6 +137,7 @@ export async function loadProfile(): Promise<CalorieProfile | null> {
       await AsyncStorage.multiSet([
         [PROFILE_KEY, JSON.stringify(data.profile)],
         [PROFILE_STAMP, data.updated_at],
+        [PROFILE_SYNCED, data.updated_at],
       ]);
       return data.profile as CalorieProfile;
     }
@@ -144,6 +151,7 @@ export async function loadProfile(): Promise<CalorieProfile | null> {
 async function pushProfile(p: CalorieProfile, at: string) {
   const { error } = await supabase!.from('calorie_profiles').upsert({ profile: p, updated_at: at });
   if (error) throw error;
+  await AsyncStorage.setItem(PROFILE_SYNCED, at);
 }
 
 export async function saveProfile(p: CalorieProfile): Promise<void> {
@@ -243,6 +251,16 @@ export function todayKey(d = new Date()): string {
   return `${d.getFullYear()}-${m}-${day}`;
 }
 
+/** Hour your food day starts. A late-night snack at 1 AM still counts toward the day you were up for. */
+export const FOOD_DAY_START = 4;
+
+/** The food log's day: like todayKey, but before 4 AM it's still the day before. */
+export function foodDayKey(d = new Date()): string {
+  const shifted = new Date(d);
+  if (d.getHours() < FOOD_DAY_START) shifted.setDate(d.getDate() - 1);
+  return todayKey(shifted);
+}
+
 type Log = Record<string, FoodEntry[]>;
 
 async function loadLog(): Promise<Log> {
@@ -319,4 +337,11 @@ export async function saveDay(date: string, entries: FoodEntry[]): Promise<void>
   } catch (e) {
     reportSyncError(e);
   }
+}
+
+/** Foods on this device that haven't reached your account (or macros the account can't store yet). */
+export async function unsyncedFoodCount(): Promise<number> {
+  const log = await loadLog();
+  const entries = Object.values(log).flat();
+  return entries.filter((f) => !f.synced || (!macroColumns && (f.protein != null || f.fat != null || f.carbs != null))).length;
 }

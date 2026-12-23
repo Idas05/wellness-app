@@ -5,11 +5,12 @@ import { BarcodeScanner } from '../components/BarcodeScanner';
 import { FoodDetailSheet, type PickedFood } from '../components/FoodDetailSheet';
 import { FoodRow, FoodSearch } from '../components/FoodSearch';
 import { card, colors, Screen } from '../components/Screen';
-import { displayName, loadRecent, recentToItem, rememberFood, type FoodItem, type RecentFood } from '../lib/foods';
+import { amountText, displayName, loadRecent, recentToItem, rememberFood, type FoodItem, type RecentFood } from '../lib/foods';
 import { roundMacros, scaleMacros, type Macros } from '../lib/macros';
-import { loadDay, MEALS, saveDay, todayKey, type MealId } from '../lib/nutrition';
+import { loadDay, MEALS, saveDay, foodDayKey, type MealId } from '../lib/nutrition';
 import { loadRecipes, macrosPerServing, perServing, type Recipe } from '../lib/recipes';
 import { newId } from '../lib/reminders';
+import { decimalText } from '../lib/numbers';
 
 const isMeal = (m: unknown): m is MealId => MEALS.some((x) => x.id === m);
 
@@ -38,7 +39,7 @@ export default function AddFoodScreen() {
   const close = () => (router.canGoBack() ? router.back() : router.navigate('/calories'));
 
   const addEntry = async (name: string, calories: number, macros?: Macros) => {
-    const day = todayKey();
+    const day = foodDayKey();
     const foods = await loadDay(day);
     await saveDay(day, [...foods, { id: newId(), name, calories, ...(macros ? roundMacros(macros) : {}), at: new Date().toISOString(), meal }]);
     close();
@@ -105,7 +106,7 @@ export default function AddFoodScreen() {
                     return (
                       <FoodRow
                         key={`${r.brand ?? ''}${r.name}`}
-                        food={{ ...item, servings: [{ label: `${r.qty === 1 ? '' : `${+r.qty.toFixed(2)} × `}${r.serving.label}`, cal: r.serving.cal * r.qty, m: r.serving.m && scaleMacros(r.serving.m, r.qty) }, ...item.servings] }}
+                        food={{ ...item, servings: [{ label: amountText(r.serving, r.qty), cal: r.serving.cal * r.qty, m: r.serving.m && scaleMacros(r.serving.m, r.qty) }, ...item.servings] }}
                         first={i === 0}
                         onPress={() => setPicked(item)}
                       />
@@ -152,10 +153,13 @@ function QuickAdd({ visible, mealLabel, onClose, onAdd }: { visible: boolean; me
   const [cal, setCal] = useState('');
   const [mac, setMac] = useState({ protein: '', carbs: '', fat: '' });
   const calories = parseInt(cal, 10);
-  const ok = calories > 0 && calories < 10000;
+  const g = (t: string) => parseFloat(t) || 0;
+  // Protein and carbs are 4 cal a gram and fat 9, so the grams can't add up to much more than the calories.
+  const macroCal = Math.round(4 * g(mac.protein) + 4 * g(mac.carbs) + 9 * g(mac.fat));
+  const macrosOff = calories > 0 && macroCal > calories * 1.2 + 20;
+  const ok = calories > 0 && calories < 10000 && !macrosOff;
   const add = () => {
     if (!ok) return;
-    const g = (t: string) => parseFloat(t) || 0;
     const any = mac.protein || mac.carbs || mac.fat;
     onAdd(name.trim() || 'Quick add', calories, any ? { protein: g(mac.protein), fat: g(mac.fat), carbs: g(mac.carbs) } : undefined);
     setName('');
@@ -185,7 +189,7 @@ function QuickAdd({ visible, mealLabel, onClose, onAdd }: { visible: boolean; me
               <TextInput
                 key={k}
                 value={mac[k]}
-                onChangeText={(t) => setMac((m) => ({ ...m, [k]: t.replace(/[^0-9.]/g, '') }))}
+                onChangeText={(t) => setMac((m) => ({ ...m, [k]: decimalText(t) }))}
                 placeholder={k[0].toUpperCase() + k.slice(1)}
                 placeholderTextColor="#5B6680"
                 keyboardType="decimal-pad"
@@ -194,6 +198,12 @@ function QuickAdd({ visible, mealLabel, onClose, onAdd }: { visible: boolean; me
               />
             ))}
           </View>
+          {macrosOff ? (
+            <Text style={[styles.muted, { color: '#FCA5A5', marginTop: 10 }]}>
+              Those grams add up to about {macroCal.toLocaleString()} cal, more than the {calories.toLocaleString()} you entered. Check the numbers.
+            </Text>
+          ) : null}
+          {calories >= 10000 ? <Text style={[styles.muted, { color: '#FCA5A5', marginTop: 10 }]}>That's a lot. Check the calories.</Text> : null}
           <Pressable onPress={add} disabled={!ok} style={[styles.button, !ok && { opacity: 0.4 }]}>
             <Text style={styles.buttonText}>Add {ok ? `${calories} cal` : ''}</Text>
           </Pressable>

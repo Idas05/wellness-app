@@ -2,10 +2,28 @@ import { useState } from 'react';
 import { ActivityIndicator, KeyboardAvoidingView, Modal, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { supabase } from '../lib/supabase';
 
-type Props = { visible: boolean; onClose: () => void };
+type Props = {
+  visible: boolean;
+  onClose: () => void;
+  /** Opened from a password reset email: ask for the new password. */
+  recovering?: boolean;
+  onRecovered?: () => void;
+};
 
-export function AuthSheet({ visible, onClose }: Props) {
-  const [mode, setMode] = useState<'signIn' | 'signUp'>('signIn');
+/** Where the reset email's link opens. It has to be listed in Supabase under Authentication › URL Configuration › Redirect URLs. */
+const RESET_PAGE = 'https://idas05.github.io/wellness-app/';
+
+/** Supabase's errors in plain words. */
+function friendly(message: string): string {
+  if (/fetch|network|Load failed/i.test(message)) return "Couldn't reach the server. Check your internet connection and try again.";
+  if (/Invalid login credentials/i.test(message)) return 'That email and password don’t match. Check them, or tap “Forgot password?”.';
+  if (/already registered/i.test(message)) return 'There’s already an account with that email. Sign in instead.';
+  if (/rate limit|too many/i.test(message)) return 'Too many tries. Wait a few minutes and try again.';
+  return message;
+}
+
+export function AuthSheet({ visible, onClose, recovering = false, onRecovered }: Props) {
+  const [mode, setMode] = useState<'signIn' | 'signUp' | 'forgot'>('signIn');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
@@ -15,18 +33,42 @@ export function AuthSheet({ visible, onClose }: Props) {
     if (!supabase) return;
     setBusy(true);
     setMessage(null);
-    const creds = { email: email.trim(), password };
-    const { data, error } =
-      mode === 'signIn' ? await supabase.auth.signInWithPassword(creds) : await supabase.auth.signUp(creds);
-    setBusy(false);
-    if (error) return setMessage(error.message);
-    if (!data.session) {
-      setMode('signIn');
-      return setMessage('Check your email and tap the confirmation link, then sign in here.');
+    try {
+      if (recovering) {
+        const { error } = await supabase.auth.updateUser({ password });
+        if (error) return setMessage(friendly(error.message));
+        setPassword('');
+        onRecovered?.();
+        onClose();
+        return;
+      }
+      if (mode === 'forgot') {
+        const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), { redirectTo: RESET_PAGE });
+        if (error) return setMessage(friendly(error.message));
+        setMode('signIn');
+        return setMessage('Check your email for a link to set a new password. It opens the website, where you can pick one.');
+      }
+      const creds = { email: email.trim(), password };
+      const { data, error } =
+        mode === 'signIn' ? await supabase.auth.signInWithPassword(creds) : await supabase.auth.signUp(creds);
+      if (error) return setMessage(friendly(error.message));
+      if (!data.session) {
+        setMode('signIn');
+        return setMessage('Check your email and tap the confirmation link, then sign in here.');
+      }
+      setPassword('');
+      onClose();
+    } catch (e) {
+      setMessage(friendly(e instanceof Error ? e.message : String(e)));
+    } finally {
+      setBusy(false);
     }
-    setPassword('');
-    onClose();
   };
+
+  const needsPassword = recovering || mode !== 'forgot';
+  const canSubmit = !busy && (recovering || !!email.trim()) && (!needsPassword || password.length >= 6);
+  const heading = recovering ? 'Set a new password' : mode === 'signIn' ? 'Sign in' : mode === 'signUp' ? 'Create account' : 'Reset password';
+  const action = recovering ? 'Save new password' : mode === 'signIn' ? 'Sign in' : mode === 'signUp' ? 'Create account' : 'Email me a reset link';
 
   return (
     <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
@@ -35,52 +77,65 @@ export function AuthSheet({ visible, onClose }: Props) {
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
         <View style={styles.sheet}>
-          <Text style={styles.heading}>{mode === 'signIn' ? 'Sign in' : 'Create account'}</Text>
-          <Text style={styles.sub}>Sign in on your phone and the website to keep reminders in sync.</Text>
-          <TextInput
-            value={email}
-            onChangeText={setEmail}
-            placeholder="Email"
-            placeholderTextColor="#5B6680"
-            autoCapitalize="none"
-            autoComplete="email"
-            keyboardType="email-address"
-            style={styles.input}
-          />
-          <TextInput
-            value={password}
-            onChangeText={setPassword}
-            placeholder="Password (6+ characters)"
-            placeholderTextColor="#5B6680"
-            secureTextEntry
-            autoComplete={mode === 'signIn' ? 'current-password' : 'new-password'}
-            style={styles.input}
-          />
+          <Text style={styles.heading}>{heading}</Text>
+          <Text style={styles.sub}>
+            {recovering
+              ? 'Pick a new password for your account.'
+              : mode === 'forgot'
+                ? "Enter your account's email and we'll send you a link to set a new password."
+                : 'Sign in on your phone and the website to keep everything in sync.'}
+          </Text>
+          {!recovering ? (
+            <TextInput
+              value={email}
+              onChangeText={setEmail}
+              placeholder="Email"
+              placeholderTextColor="#5B6680"
+              autoCapitalize="none"
+              autoComplete="email"
+              keyboardType="email-address"
+              style={styles.input}
+            />
+          ) : null}
+          {needsPassword ? (
+            <TextInput
+              value={password}
+              onChangeText={setPassword}
+              placeholder={recovering ? 'New password (6+ characters)' : 'Password (6+ characters)'}
+              placeholderTextColor="#5B6680"
+              secureTextEntry
+              autoComplete={mode === 'signIn' && !recovering ? 'current-password' : 'new-password'}
+              style={styles.input}
+            />
+          ) : null}
           {message && <Text style={styles.message}>{message}</Text>}
-          <Pressable
-            onPress={submit}
-            disabled={busy || !email || password.length < 6}
-            style={[styles.primary, (busy || !email || password.length < 6) && { opacity: 0.4 }]}
-          >
-            {busy ? (
-              <ActivityIndicator color="#fff" />
-            ) : (
-              <Text style={styles.primaryText}>{mode === 'signIn' ? 'Sign in' : 'Create account'}</Text>
-            )}
+          <Pressable onPress={submit} disabled={!canSubmit} style={[styles.primary, !canSubmit && { opacity: 0.4 }]}>
+            {busy ? <ActivityIndicator color="#fff" /> : <Text style={styles.primaryText}>{action}</Text>}
           </Pressable>
-          <Pressable
-            onPress={() => {
-              setMode(mode === 'signIn' ? 'signUp' : 'signIn');
-              setMessage(null);
-            }}
-            style={styles.secondary}
-          >
-            <Text style={styles.secondaryText}>
-              {mode === 'signIn' ? 'New here? Create an account' : 'Have an account? Sign in'}
-            </Text>
-          </Pressable>
+          {!recovering && mode === 'signIn' ? (
+            <Pressable
+              onPress={() => {
+                setMode('forgot');
+                setMessage(null);
+              }}
+              style={styles.secondary}
+            >
+              <Text style={styles.secondaryText}>Forgot password?</Text>
+            </Pressable>
+          ) : null}
+          {!recovering ? (
+            <Pressable
+              onPress={() => {
+                setMode(mode === 'signIn' ? 'signUp' : 'signIn');
+                setMessage(null);
+              }}
+              style={styles.secondary}
+            >
+              <Text style={styles.secondaryText}>{mode === 'signIn' ? 'New here? Create an account' : 'Have an account? Sign in'}</Text>
+            </Pressable>
+          ) : null}
           <Pressable onPress={onClose} style={styles.secondary}>
-            <Text style={styles.secondaryText}>Not now</Text>
+            <Text style={styles.secondaryText}>{recovering ? 'Later' : 'Not now'}</Text>
           </Pressable>
         </View>
       </KeyboardAvoidingView>

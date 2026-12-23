@@ -21,7 +21,8 @@ import {
   type Metric,
   type PhotoMeta,
 } from '../lib/body';
-import { todayKey } from '../lib/nutrition';
+import { decimalText } from '../lib/numbers';
+import { loadProfile, saveProfile, todayKey } from '../lib/nutrition';
 import { useApp } from '../lib/store';
 
 function shortDate(d: string): string {
@@ -43,6 +44,9 @@ function confirm(title: string, msg: string, action: string, go: () => void) {
 }
 
 type Draft = Record<Metric, string>;
+/** Sensible limits, in pounds and inches. */
+const RANGE = { lb: [50, 800], in: [5, 100] } as const;
+
 const emptyDraft = (): Draft => ({ weight: '', waist: '', chest: '', arms: '', hips: '', thighs: '' });
 
 export default function BodyProgressScreen() {
@@ -54,6 +58,7 @@ export default function BodyProgressScreen() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [viewing, setViewing] = useState<PhotoMeta | null>(null);
+  const [planNote, setPlanNote] = useState<string | null>(null);
   const today = todayKey();
   const lastEdit = useRef(0);
 
@@ -92,8 +97,16 @@ export default function BodyProgressScreen() {
     return undefined;
   };
   const hasInput = METRICS.some((m) => parseFloat(draft[m.key]) > 0);
+  // Catch typos like 1400 lb or 3 in before they land in the chart.
+  const outOfRange = METRICS.filter((m) => {
+    const n = parseFloat(draft[m.key]);
+    if (!(n > 0)) return false;
+    const [lo, hi] = RANGE[m.unit];
+    return n < lo || n > hi;
+  });
 
   const save = async () => {
+    if (outOfRange.length) return;
     const values: Partial<Record<Metric, number>> = {};
     for (const m of METRICS) {
       const n = parseFloat(draft[m.key]);
@@ -101,9 +114,19 @@ export default function BodyProgressScreen() {
     }
     if (!Object.keys(values).length) return;
     lastEdit.current = 0;
-    setEntries(await saveEntry(today, values));
+    const next = await saveEntry(today, values);
+    setEntries(next);
     setSaved(true);
     setTimeout(() => setSaved(false), 2500);
+    // Today's weigh-in becomes your current weight, so Cal Counter and Workout plan from it.
+    if (values.weight !== undefined && next[next.length - 1]?.date === today) {
+      const profile = await loadProfile();
+      const lb = Math.round(values.weight);
+      if (profile && profile.weightLb !== lb) {
+        await saveProfile({ ...profile, weightLb: lb });
+        setPlanNote(`Your calorie and workout plan now uses ${lb} lb.`);
+      }
+    }
   };
 
   const remove = (e: BodyEntry) =>
@@ -189,7 +212,7 @@ export default function BodyProgressScreen() {
                   value={draft[m.key]}
                   onChangeText={(t) => {
                     lastEdit.current = Date.now();
-                    setDraft((d) => ({ ...d, [m.key]: t.replace(/[^0-9.]/g, '') }));
+                    setDraft((d) => ({ ...d, [m.key]: decimalText(t) }));
                   }}
                   placeholder={last !== undefined ? `Last: ${fmt(last)}` : m.unit}
                   placeholderTextColor="#5B6680"
@@ -202,14 +225,20 @@ export default function BodyProgressScreen() {
           })}
         </View>
         <Text style={styles.hint}>Fill in whatever you measured. Measure around the widest part, tape snug but not tight.</Text>
+        {outOfRange.length ? (
+          <Text style={styles.error}>
+            Check {outOfRange.map((m) => m.label.toLowerCase()).join(' and ')}: that looks like a typo ({RANGE.lb[0]}–{RANGE.lb[1]} lb, {RANGE.in[0]}–{RANGE.in[1]} in).
+          </Text>
+        ) : null}
         <Pressable
           onPress={save}
-          disabled={!hasInput}
-          style={[styles.button, !hasInput && { opacity: 0.4 }]}
+          disabled={!hasInput || outOfRange.length > 0}
+          style={[styles.button, (!hasInput || outOfRange.length > 0) && { opacity: 0.4 }]}
           accessibilityRole="button"
         >
           <Text style={styles.buttonText}>{saved ? 'Saved ✓' : todays ? "Update today's check-in" : 'Save check-in'}</Text>
         </Pressable>
+        {planNote ? <Text style={styles.hint}>{planNote}</Text> : null}
       </View>
 
       <View style={card.box}>

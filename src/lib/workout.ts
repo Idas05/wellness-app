@@ -150,7 +150,8 @@ export function buildWorkoutPlan(p: CalorieProfile): WorkoutPlan {
       short: SHORT[weekday],
       title: d.title,
       focus: d.focus,
-      exercises: d.moves.map((m) => ({ name: m.name, sets: m.sets, note: m.note ?? effort })),
+      // Newer lifters stop short of failure, so "3 × failure" becomes a rep range for them.
+      exercises: d.moves.map((m) => ({ name: m.name, sets: beginner ? m.sets.replace('failure', '10–12') : m.sets, note: m.note ?? effort })),
       cardio: { minutes, what: c.what, setting: c.setting, how: CARDIO_HOW[goal] },
     };
   });
@@ -263,4 +264,33 @@ export function historyCsv(history: HistoryEntry[]): string {
     });
   }
   return rows.map((r) => r.map(cell).join(',')).join('\n') + '\n';
+}
+
+export type Unlocked = { date: string; exercise: string; sets: LoggedSet[] };
+
+/** Sets you typed in the last two weeks but never set in stone, so they aren't in your progress yet. */
+export async function loadUnlocked(history: HistoryEntry[], today: string): Promise<Unlocked[]> {
+  const all = await loadAll();
+  const from = (() => {
+    const [y, m, d] = today.split('-').map(Number);
+    const dt = new Date(y, m - 1, d - 13);
+    return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
+  })();
+  const out: Unlocked[] = [];
+  for (const date of Object.keys(all).sort()) {
+    if (date < from || date > today) continue;
+    for (const [exercise, sets] of Object.entries(all[date])) {
+      const done = sets.filter(isFilled);
+      if (done.length && !history.some((h) => h.date === date && h.exercise === exercise)) out.push({ date, exercise, sets: done });
+    }
+  }
+  return out;
+}
+
+/** The plan day an exercise belongs to ("Push"), for the progress spreadsheet. */
+export function dayTitleFor(plan: WorkoutPlan, exercise: string, date: string): string {
+  const owner = plan.days.find((d) => d.exercises.some((e) => e.name === exercise));
+  if (owner) return owner.title;
+  const [y, m, d] = date.split('-').map(Number);
+  return plan.days[new Date(y, m - 1, d).getDay()].title;
 }

@@ -99,7 +99,7 @@ export default function FitnessTrackScreen() {
                   );
                 })}
               </View>
-              <Text style={styles.muted}>Green days hit {STEP_GOAL.toLocaleString()} steps.</Text>
+              <Text style={styles.muted}>Bright blue days hit {STEP_GOAL.toLocaleString()} steps.</Text>
             </View>
           ) : null}
         </>

@@ -14,6 +14,8 @@ import {
 import { lookupBarcode, type ScannedFood } from '../lib/foodLookup';
 import { scaleMacros, type Macros } from '../lib/macros';
 import { MacroLine } from './MacroLine';
+import { amountText, rememberFood, type Serving } from '../lib/foods';
+import { decimalText } from '../lib/numbers';
 import { colors } from './Screen';
 
 type Props = {
@@ -182,6 +184,18 @@ function FoundFood({
   const g = parseFloat(grams) || 0;
   const calories = byServing ? Math.round(food.perServing! * servings) : Math.round(((food.per100g ?? 0) * g) / 100);
   const macros = byServing ? food.macrosPerServing && scaleMacros(food.macrosPerServing, servings) : food.macros100g && scaleMacros(food.macros100g, g / 100);
+  const tooMuch = !byServing && g > 5000;
+
+  // Logged like a searched food ("Name · 1.5 × 1 bar (40 g)"), and kept in Recent for one-tap re-adding.
+  const add = async () => {
+    const perGram: Serving | null = food.per100g !== null ? { label: '1 g', cal: food.per100g / 100, m: food.macros100g && scaleMacros(food.macros100g, 0.01) } : null;
+    const perServing: Serving | null = byServing ? { label: food.servingLabel ?? '1 serving', cal: food.perServing!, m: food.macrosPerServing } : null;
+    const serving = byServing ? perServing! : perGram!;
+    const qty = byServing ? servings : g;
+    const all = [perServing, food.per100g !== null ? { label: '100 g', cal: food.per100g, m: food.macros100g } : null, perGram].filter((x): x is Serving => !!x);
+    await rememberFood({ name: food.name, serving, qty, servings: all }).catch(() => {});
+    onAdd(`${food.name} · ${amountText(serving, qty)}`, calories, macros);
+  };
 
   return (
     <View>
@@ -206,7 +220,7 @@ function FoundFood({
         <View style={[styles.row, { marginTop: 16, alignItems: 'center' }]}>
           <TextInput
             value={grams}
-            onChangeText={(t) => setGrams(t.replace(/[^0-9.]/g, ''))}
+            onChangeText={(t) => setGrams(decimalText(t))}
             keyboardType="decimal-pad"
             style={[styles.input, { flex: 1 }]}
           />
@@ -215,7 +229,8 @@ function FoundFood({
       )}
 
       {macros ? <MacroLine macros={macros} style={{ marginTop: 12 }} /> : null}
-      <Pressable onPress={() => onAdd(food.name, calories, macros)} disabled={calories <= 0} style={[styles.button, calories <= 0 && { opacity: 0.4 }]}>
+      {tooMuch ? <Text style={[styles.muted, { color: '#FCA5A5', marginTop: 10, textAlign: 'center' }]}>That's a lot. Check the grams (up to 5,000).</Text> : null}
+      <Pressable onPress={add} disabled={calories <= 0 || tooMuch} style={[styles.button, (calories <= 0 || tooMuch) && { opacity: 0.4 }]}>
         <Text style={styles.buttonText}>Add {calories} cal</Text>
       </Pressable>
       <Pressable onPress={onAgain} style={styles.secondary}>

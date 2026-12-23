@@ -4,8 +4,18 @@ import { AuthSheet } from '../components/AuthSheet';
 import { AppProvider, useApp } from '../lib/store';
 
 function GlobalSheets() {
-  const { authOpen, setAuthOpen } = useApp();
-  return <AuthSheet visible={authOpen} onClose={() => setAuthOpen(false)} />;
+  const { authOpen, setAuthOpen, recovering, setRecovering } = useApp();
+  return (
+    <AuthSheet
+      visible={authOpen}
+      recovering={recovering}
+      onRecovered={() => setRecovering(false)}
+      onClose={() => {
+        setAuthOpen(false);
+        setRecovering(false);
+      }}
+    />
+  );
 }
 
 export default function RootLayout() {

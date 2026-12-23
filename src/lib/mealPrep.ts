@@ -99,7 +99,8 @@ export function mealBudget(daily: number, meal: MealId, loggedByMeal: Record<Mea
     const logged = loggedByMeal[m] ?? 0;
     const unused = share + carried - logged;
     const cutoff = MEAL_CUTOFF[m];
-    const closed = cutoff != null && h >= cutoff && h >= 4;
+    // Before 4 AM it's still the night before, so every meal but snacks is over.
+    const closed = cutoff != null && (h >= cutoff || h < 4);
     if (m === meal) {
       // Below this there's no real meal left in the budget; suggest something light instead.
       const floor = meal === 'snack' ? 100 : 200;

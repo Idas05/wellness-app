@@ -1,6 +1,6 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Alert, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { FoodDetailSheet, type PickedFood } from '../components/FoodDetailSheet';
 import { FoodSearch } from '../components/FoodSearch';
@@ -59,12 +59,21 @@ export default function RecipeScreen() {
     back();
   };
 
-  const remove = async () => {
+  const remove = () => {
     if (!id) return back();
-    const ok = Platform.OS === 'web' ? window.confirm(`Delete ${name || 'this recipe'}?`) : true;
-    if (!ok) return;
-    await deleteRecipe(id);
-    back();
+    const go = async () => {
+      await deleteRecipe(id);
+      back();
+    };
+    const title = `Delete ${name || 'this recipe'}?`;
+    if (Platform.OS === 'web') {
+      if (window.confirm(title)) go();
+    } else {
+      Alert.alert(title, 'It will be removed from My recipes.', [
+        { text: 'Cancel', style: 'cancel' },
+        { text: 'Delete', style: 'destructive', onPress: go },
+      ]);
+    }
   };
 
   return (

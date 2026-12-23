@@ -129,3 +129,37 @@ export async function syncedSave<T>(key: string, value: T): Promise<void> {
     }, 600),
   );
 }
+
+/** Sends any upload that's still waiting for typing to pause, right now. Used before signing out. */
+export async function flushUploads(): Promise<void> {
+  const keys = [...pending.keys()];
+  for (const key of keys) {
+    clearTimeout(pending.get(key));
+    pending.delete(key);
+  }
+  if (!keys.length || !(await signedIn())) return;
+  for (const key of keys) {
+    try {
+      const [[, value], [, at]] = await AsyncStorage.multiGet([key, stampKey(key)]);
+      if (value == null || !at) continue;
+      await push(key, JSON.parse(value), at);
+      await AsyncStorage.setItem(syncedKey(key), at);
+    } catch (e) {
+      report(e);
+    }
+  }
+}
+
+/** Keys changed on this device since they last matched the account, so signing out would lose them. */
+export async function unsyncedKeys(): Promise<string[]> {
+  const all = await AsyncStorage.getAllKeys();
+  const stamps = all.filter((k) => k.startsWith('wellness.') && k.endsWith('.changedAt'));
+  const out: string[] = [];
+  for (const s of stamps) {
+    const key = s.slice(0, -'.changedAt'.length);
+    if (!all.includes(key)) continue;
+    const [[, changedAt], [, syncedAt]] = await AsyncStorage.multiGet([s, syncedKey(key)]);
+    if (changedAt && ms(changedAt) > ms(syncedAt)) out.push(key);
+  }
+  return out;
+}

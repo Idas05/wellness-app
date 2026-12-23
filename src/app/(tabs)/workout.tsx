@@ -9,6 +9,9 @@ import {
   buildWorkoutPlan,
   isFilled,
   loadHistory,
+  loadUnlocked,
+  dayTitleFor,
+  type Unlocked,
   loadLastTimes,
   loadWorkoutDay,
   lockExercise,
@@ -18,6 +21,7 @@ import {
   type HistoryEntry,
   type LoggedSet,
 } from '../../lib/workout';
+import { decimalText, digitsText } from '../../lib/numbers';
 import { daysSinceLast, loadEntries, series, type BodyEntry } from '../../lib/body';
 
 export default function WorkoutScreen() {
@@ -30,6 +34,7 @@ export default function WorkoutScreen() {
   const [open, setOpen] = useState<string | null>(null);
   const [history, setHistory] = useState<HistoryEntry[]>([]);
   const [body, setBody] = useState<BodyEntry[]>([]);
+  const [unlocked, setUnlocked] = useState<Unlocked[]>([]);
 
   // Re-read every visit so changes made in the Cal Counter questions show up here.
   useFocusEffect(
@@ -81,6 +86,33 @@ export default function WorkoutScreen() {
       ]);
     }
   };
+  // Typed sets that never got "Set in stone" (today's and the last two weeks'), so they can be saved in one go.
+  useEffect(() => {
+    let live = true;
+    const t = setTimeout(() => loadUnlocked(history, date).then((u) => live && setUnlocked(u)), 300);
+    return () => {
+      live = false;
+      clearTimeout(t);
+    };
+  }, [history, log, date]);
+
+  const lockAll = (plan: ReturnType<typeof buildWorkoutPlan>) => {
+    const go = async () => {
+      let h = history;
+      for (const u of unlocked) h = await lockExercise(u.date, dayTitleFor(plan, u.exercise, u.date), u.exercise, u.sets);
+      setHistory(h);
+    };
+    const msg = `${unlocked.length} exercise${unlocked.length === 1 ? '' : 's'} will be saved to your progress. You won't be able to change ${unlocked.length === 1 ? 'it' : 'them'} after this.`;
+    if (Platform.OS === 'web') {
+      if (window.confirm(`Set all in stone?\n\n${msg}`)) go();
+    } else {
+      Alert.alert('Set all in stone?', msg, [
+        { text: 'Cancel', style: 'cancel' },
+        { text: 'Set in stone', onPress: go },
+      ]);
+    }
+  };
+
   const lockedToday = new Set(history.filter((h) => h.date === date).map((h) => h.exercise));
 
   if (profile === undefined) return <Screen title="Workout">{null}</Screen>;
@@ -177,6 +209,20 @@ export default function WorkoutScreen() {
           </View>
           <Text style={styles.cardioSetting}>{day.cardio.setting}</Text>
           <Text style={styles.muted}>{day.cardio.how}</Text>
+        </View>
+      ) : null}
+
+      {unlocked.length ? (
+        <View style={[card.box, styles.cardio]}>
+          <Text style={card.heading}>Not in your progress yet</Text>
+          {unlocked.map((u) => (
+            <Text key={u.date + u.exercise} style={styles.note}>
+              {u.date === date ? 'Today' : shortDate(u.date)} · {u.exercise}: {summary(u.sets)}
+            </Text>
+          ))}
+          <Pressable onPress={() => lockAll(plan)} style={styles.button} accessibilityRole="button">
+            <Text style={styles.buttonText}>Set {unlocked.length === 1 ? 'it' : 'all'} in stone</Text>
+          </Pressable>
         </View>
       ) : null}
 
@@ -278,7 +324,9 @@ function ExerciseRow({
   const doneCount = rows.filter(isFilled).length;
 
   const edit = (i: number, field: keyof LoggedSet, value: string) => {
-    const next = rows.map((r, j) => (j === i ? { ...r, [field]: value.replace(/[^0-9.]/g, '') } : r));
+    // Weight can have a decimal (22.5 lb); reps are whole numbers.
+    const clean = field === 'reps' ? digitsText(value) : decimalText(value);
+    const next = rows.map((r, j) => (j === i ? { ...r, [field]: clean } : r));
     onChange(next);
   };
 
