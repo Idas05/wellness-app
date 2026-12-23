@@ -273,11 +273,15 @@ async function loadLog(): Promise<Log> {
 }
 
 /** Every logged food, by day: from your account when signed in (with this device's filled in), otherwise this device. */
-export async function allFoods(): Promise<Log> {
-  const log = await loadLog();
+export async function allFoods(sinceDay?: string): Promise<Log> {
+  const all = await loadLog();
+  const log: Log = sinceDay ? Object.fromEntries(Object.entries(all).filter(([d]) => d >= sinceDay)) : all;
   if (!(await signedIn())) return log;
   try {
-    const { data, error } = await supabase!.from('food_entries').select('*').order('day');
+    // Only the days asked for, so the Today page doesn't download years of food on every visit.
+    let q = supabase!.from('food_entries').select('*');
+    if (sinceDay) q = q.gte('day', sinceDay);
+    const { data, error } = await q.order('day');
     if (error) throw error;
     const out: Log = {};
     for (const r of (data ?? []) as Record<string, unknown>[]) {

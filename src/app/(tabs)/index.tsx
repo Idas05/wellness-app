@@ -10,7 +10,7 @@ import { fetchFitnessDays, STEP_GOAL, type FitnessDay } from '../../lib/fitness'
 import { macroGoals, sumMacros } from '../../lib/macros';
 import { allFoods, calculatePlan, foodDayKey, loadDay, loadProfile, todayKey, type CalorieProfile, type FoodEntry } from '../../lib/nutrition';
 import { GLASS_ML, loadWater, setWater, WATER_GOAL } from '../../lib/water';
-import { average, dayStreak, lastWeek } from '../../lib/streaks';
+import { average, dayStreak, lastWeek, shiftDay } from '../../lib/streaks';
 import { useUnits } from '../../lib/units';
 import { formatTime } from '../../lib/reminders';
 import { formatMinutes, scoreColor, scoreLabel, sleepScore } from '../../lib/sleep';
@@ -48,7 +48,7 @@ export default function TodayScreen() {
         .then((d) => setFitness(d[0]?.day === todayKey() ? d[0] : null))
         .catch(() => setFitness(null)),
       loadWater().then(setWaterState),
-      Promise.all([allFoods(), loadWorkoutLog()]).then(([food, lifts]) => {
+      Promise.all([allFoods(shiftDay(foodDayKey(), -365)), loadWorkoutLog()]).then(([food, lifts]) => {
         const liftedOn = new Set(Object.entries(lifts).filter(([, d]) => Object.values(d).some((sets) => sets.some(isFilled))).map(([k]) => k));
         setWeek({ food, liftedOn });
       }).catch(() => setWeek(null)),
