@@ -28,6 +28,7 @@ import { macroGoals, roundMacros, sumMacros, type Macros } from '../../lib/macro
 import { newId } from '../../lib/reminders';
 import { decimalText, digitsText } from '../../lib/numbers';
 import { useApp } from '../../lib/store';
+import { themed } from '../../lib/theme';
 
 const MIN_LABEL: Record<Sex, string> = { male: '1,500 cal', female: '1,200 cal' };
 
@@ -107,8 +108,8 @@ export default function CaloriesScreen() {
     <Screen title="Cal Counter" subtitle={new Date().getHours() < FOOD_DAY_START ? `Today · late-night food counts until ${FOOD_DAY_START} AM` : 'Today'} pinned={<CalorieBar eaten={eaten} goal={plan.dailyCalories} macros={macrosEaten} macroGoal={macroGoal} />}>
       <SyncNotice />
       {syncError ? (
-        <View style={[card.box, { backgroundColor: '#2A1418' }]}>
-          <Text style={{ color: '#FCA5A5', fontSize: 14, fontWeight: '600' }}>{syncError}</Text>
+        <View style={[card.box, { backgroundColor: colors.dangerBg }]}>
+          <Text style={{ color: colors.dangerText, fontSize: 14, fontWeight: '600' }}>{syncError}</Text>
         </View>
       ) : null}
       {MEALS.map((m) => (
@@ -404,12 +405,12 @@ function Field({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   body: { fontSize: 16, color: colors.ink, lineHeight: 22 },
-  problems: { fontSize: 14, color: '#FCA5A5', marginTop: 10, textAlign: 'center', lineHeight: 20 },
+  problems: { fontSize: 14, color: colors.dangerText, marginTop: 10, textAlign: 'center', lineHeight: 20 },
   muted: { fontSize: 14, color: colors.muted, marginTop: 4 },
   small: { fontSize: 13, color: colors.muted, marginTop: 10, lineHeight: 18 },
-  link: { color: '#60A5FA', fontWeight: '700', fontSize: 14, marginTop: 12 },
+  link: { color: colors.link, fontWeight: '700', fontSize: 14, marginTop: 12 },
   label: { fontSize: 13, fontWeight: '700', color: colors.muted, textTransform: 'uppercase', marginBottom: 6 },
   input: {
     backgroundColor: colors.bg,
@@ -473,4 +474,4 @@ const styles = StyleSheet.create({
   foodName: { fontSize: 16, fontWeight: '600', color: colors.ink },
   foodCal: { fontSize: 15, fontWeight: '700', color: colors.ink },
   remove: { fontSize: 16, color: colors.muted },
-});
+}));

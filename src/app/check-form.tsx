@@ -4,6 +4,7 @@ import { StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { FormCheckView } from '../components/FormCheckView';
 import type { FormCheckMessage } from '../components/FormCheckView.types';
+import { colors, themed } from '../lib/theme';
 
 export default function CheckFormScreen() {
   const { exercise } = useLocalSearchParams<{ exercise?: string }>();
@@ -20,7 +21,7 @@ export default function CheckFormScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: '#05070D' },
+const styles = themed(() => StyleSheet.create({
+  safe: { flex: 1, backgroundColor: colors.bg },
   fill: { flex: 1 },
-});
+}));

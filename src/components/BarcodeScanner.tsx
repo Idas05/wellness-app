@@ -17,6 +17,7 @@ import { MacroLine } from './MacroLine';
 import { amountText, rememberFood, type Serving } from '../lib/foods';
 import { decimalText } from '../lib/numbers';
 import { colors } from './Screen';
+import { themed } from '../lib/theme';
 
 type Props = {
   visible: boolean;
@@ -229,7 +230,7 @@ function FoundFood({
       )}
 
       {macros ? <MacroLine macros={macros} style={{ marginTop: 12 }} /> : null}
-      {tooMuch ? <Text style={[styles.muted, { color: '#FCA5A5', marginTop: 10, textAlign: 'center' }]}>That's a lot. Check the grams (up to 5,000).</Text> : null}
+      {tooMuch ? <Text style={[styles.muted, { color: colors.dangerText, marginTop: 10, textAlign: 'center' }]}>That's a lot. Check the grams (up to 5,000).</Text> : null}
       <Pressable onPress={add} disabled={calories <= 0 || tooMuch} style={[styles.button, (calories <= 0 || tooMuch) && { opacity: 0.4 }]}>
         <Text style={styles.buttonText}>Add {calories} cal</Text>
       </Pressable>
@@ -240,10 +241,10 @@ function FoundFood({
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.65)', justifyContent: 'flex-end', alignItems: 'center' },
   sheet: {
-    backgroundColor: '#0E1422', borderTopWidth: 1, borderColor: '#24314D',
+    backgroundColor: colors.card, borderTopWidth: 1, borderColor: colors.border,
     borderTopLeftRadius: 20,
     borderTopRightRadius: 20,
     padding: 20,
@@ -269,7 +270,7 @@ const styles = StyleSheet.create({
   center: { alignItems: 'center', justifyContent: 'center', paddingVertical: 20, gap: 4 },
   row: { flexDirection: 'row', gap: 10 },
   input: {
-    backgroundColor: '#151D30',
+    backgroundColor: colors.field,
     borderRadius: 12,
     borderWidth: 1,
     borderColor: colors.line,
@@ -284,8 +285,8 @@ const styles = StyleSheet.create({
   buttonText: { color: '#fff', fontSize: 16, fontWeight: '700' },
   secondary: { marginTop: 8, padding: 10, alignItems: 'center' },
   secondaryText: { fontSize: 15, color: colors.muted, fontWeight: '600' },
-  stepper: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: '#151D30', borderRadius: 14, padding: 8, marginTop: 16 },
+  stepper: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: colors.field, borderRadius: 14, padding: 8, marginTop: 16 },
   stepBtn: { width: 48, height: 48, borderRadius: 24, backgroundColor: colors.bg, alignItems: 'center', justifyContent: 'center' },
   stepText: { fontSize: 24, fontWeight: '700', color: colors.ink },
   amount: { fontSize: 18, fontWeight: '700', color: colors.ink },
-});
+}));

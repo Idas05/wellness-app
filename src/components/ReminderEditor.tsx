@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { CATEGORIES, type CategoryId } from '../lib/categories';
 import { ALL_DAYS, DAY_LABELS, newId, type Reminder } from '../lib/reminders';
+import { colors, themed } from '../lib/theme';
 
 type Props = {
   visible: boolean;
@@ -199,39 +200,39 @@ function Stepper({ label, onMinus, onPlus }: { label: string; onMinus: () => voi
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.65)', justifyContent: 'flex-end', alignItems: 'center' },
   sheet: {
-    backgroundColor: '#0E1422', borderTopWidth: 1, borderColor: '#24314D',
+    backgroundColor: colors.card, borderTopWidth: 1, borderColor: colors.border,
     borderTopLeftRadius: 20,
     borderTopRightRadius: 20,
     maxHeight: '92%',
     width: '100%',
     maxWidth: 560,
   },
-  heading: { fontSize: 22, fontWeight: '700', color: '#EEF2FF', marginBottom: 8 },
-  label: { fontSize: 13, fontWeight: '600', color: '#8C98B3', marginTop: 18, marginBottom: 8, textTransform: 'uppercase' },
+  heading: { fontSize: 22, fontWeight: '700', color: colors.ink, marginBottom: 8 },
+  label: { fontSize: 13, fontWeight: '600', color: colors.muted, marginTop: 18, marginBottom: 8, textTransform: 'uppercase' },
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  chip: { paddingVertical: 8, paddingHorizontal: 12, borderRadius: 999, borderWidth: 1, borderColor: '#1F2A40', backgroundColor: '#151D30' },
-  chipText: { fontSize: 14, color: '#EEF2FF' },
-  input: { backgroundColor: '#151D30', borderRadius: 12, borderWidth: 1, borderColor: '#1F2A40', padding: 12, fontSize: 16, color: '#EEF2FF' },
-  timeRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: '#151D30', borderRadius: 12, padding: 12 },
-  time: { fontSize: 32, fontWeight: '700', color: '#EEF2FF' },
+  chip: { paddingVertical: 8, paddingHorizontal: 12, borderRadius: 999, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.field },
+  chipText: { fontSize: 14, color: colors.ink },
+  input: { backgroundColor: colors.field, borderRadius: 12, borderWidth: 1, borderColor: colors.line, padding: 12, fontSize: 16, color: colors.ink },
+  timeRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: colors.field, borderRadius: 12, padding: 12 },
+  time: { fontSize: 32, fontWeight: '700', color: colors.ink },
   stepBtn: { padding: 8 },
   typer: { alignItems: 'center', gap: 8 },
   typerRow: { flexDirection: 'row', alignItems: 'center' },
-  timeInput: { width: 58, textAlign: 'center', padding: 0, borderBottomWidth: 1, borderColor: '#24314D' },
+  timeInput: { width: 58, textAlign: 'center', padding: 0, borderBottomWidth: 1, borderColor: colors.border },
   ampm: { flexDirection: 'row', gap: 6 },
-  ampmBtn: { paddingVertical: 4, paddingHorizontal: 12, borderRadius: 999, borderWidth: 1, borderColor: '#24314D' },
-  ampmText: { fontSize: 13, fontWeight: '700', color: '#EEF2FF' },
-  stepText: { fontSize: 18, color: '#EEF2FF' },
-  stepLabel: { fontSize: 12, color: '#8C98B3' },
+  ampmBtn: { paddingVertical: 4, paddingHorizontal: 12, borderRadius: 999, borderWidth: 1, borderColor: colors.border },
+  ampmText: { fontSize: 13, fontWeight: '700', color: colors.ink },
+  stepText: { fontSize: 18, color: colors.ink },
+  stepLabel: { fontSize: 12, color: colors.muted },
   days: { flexDirection: 'row', justifyContent: 'space-between' },
-  day: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: '#151D30', borderWidth: 1, borderColor: '#1F2A40' },
+  day: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.field, borderWidth: 1, borderColor: colors.line },
   dayOn: { backgroundColor: '#3B82F6', borderColor: '#3B82F6' },
-  dayText: { fontWeight: '600', color: '#EEF2FF' },
+  dayText: { fontWeight: '600', color: colors.ink },
   primary: { marginTop: 28, backgroundColor: '#3B82F6', borderRadius: 14, padding: 16, alignItems: 'center' },
   primaryText: { color: '#fff', fontSize: 16, fontWeight: '700' },
   secondary: { marginTop: 10, padding: 12, alignItems: 'center' },
-  secondaryText: { fontSize: 16, color: '#8C98B3', fontWeight: '600' },
-});
+  secondaryText: { fontSize: 16, color: colors.muted, fontWeight: '600' },
+}));

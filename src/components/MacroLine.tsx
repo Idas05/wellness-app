@@ -1,8 +1,9 @@
 import { StyleSheet, Text, View, type ViewStyle } from 'react-native';
 import type { Macros } from '../lib/macros';
 import { colors } from './Screen';
+import { themed } from '../lib/theme';
 
-export const MACRO_COLORS = { protein: '#60A5FA', carbs: '#22D3EE', fat: '#A78BFA' } as const;
+export const MACRO_COLORS = { protein: colors.link, carbs: '#22D3EE', fat: '#A78BFA' } as const;
 export const MACRO_LABELS = { protein: 'Protein', carbs: 'Carbs', fat: 'Fat' } as const;
 const ORDER = ['protein', 'carbs', 'fat'] as const;
 
@@ -24,10 +25,10 @@ export function MacroLine({ macros, style }: { macros: Macros; style?: ViewStyle
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: 14 },
   item: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   dot: { width: 8, height: 8, borderRadius: 4 },
   text: { fontSize: 13, color: colors.muted },
   num: { fontWeight: '700', color: colors.ink },
-});
+}));

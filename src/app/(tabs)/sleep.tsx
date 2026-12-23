@@ -5,6 +5,7 @@ import { AppleWatchSetup } from '../../components/AppleWatchSetup';
 import { card, colors, Screen } from '../../components/Screen';
 import { formatClock, formatMinutes, scoreColor, scoreLabel, sleepScore, type SleepNight } from '../../lib/sleep';
 import { useApp } from '../../lib/store';
+import { themed } from '../../lib/theme';
 
 const STAGES = [
   { key: 'deep_min', label: 'Deep', color: '#5B6BD6' },
@@ -154,9 +155,9 @@ function Stat({ label, value }: { label: string; value: string }) {
   );
 }
 
-const styles = StyleSheet.create({
-  banner: { backgroundColor: '#2A1418', borderRadius: 12, padding: 12, marginBottom: 12 },
-  bannerText: { color: '#FCA5A5', fontSize: 14 },
+const styles = themed(() => StyleSheet.create({
+  banner: { backgroundColor: colors.dangerBg, borderRadius: 12, padding: 12, marginBottom: 12 },
+  bannerText: { color: colors.dangerText, fontSize: 14 },
   emptyTitle: { fontSize: 18, fontWeight: '700', color: colors.ink, marginBottom: 6 },
   muted: { fontSize: 14, color: colors.muted, marginTop: 2 },
   button: { marginTop: 14, backgroundColor: colors.accent, borderRadius: 14, padding: 14, alignItems: 'center' },
@@ -182,4 +183,4 @@ const styles = StyleSheet.create({
   barTrack: { flex: 1, width: '70%', justifyContent: 'flex-end', backgroundColor: colors.line, borderRadius: 8, overflow: 'hidden' },
   bar: { width: '100%', borderRadius: 8 },
   barLabel: { fontSize: 12, color: colors.muted, marginTop: 6 },
-});
+}));

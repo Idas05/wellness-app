@@ -3,6 +3,7 @@ import { router, useFocusEffect, type Href } from 'expo-router';
 import { useCallback, useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { card, colors, Screen } from '../../components/Screen';
+import { SettingsButton } from '../../components/SettingsSheet';
 import { SyncNotice } from '../../components/SyncNotice';
 import { getCategory } from '../../lib/categories';
 import { fetchFitnessDays, STEP_GOAL, type FitnessDay } from '../../lib/fitness';
@@ -12,6 +13,7 @@ import { formatTime } from '../../lib/reminders';
 import { formatMinutes, scoreColor, scoreLabel, sleepScore } from '../../lib/sleep';
 import { useApp } from '../../lib/store';
 import { buildWorkoutPlan, isFilled, loadHistory, loadWorkoutDay, setCount, type HistoryEntry, type LoggedSet } from '../../lib/workout';
+import { themed } from '../../lib/theme';
 
 function greeting(h: number) {
   if (h >= 4 && h < 12) return 'Good morning';
@@ -59,7 +61,7 @@ export default function TodayScreen() {
   const subtitle = `${greeting(now.getHours())} · ${now.toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric' })}`;
 
   return (
-    <Screen title="Today" subtitle={subtitle} refreshing={refreshing} onRefresh={onRefresh}>
+    <Screen title="Today" subtitle={subtitle} refreshing={refreshing} onRefresh={onRefresh} headerRight={<SettingsButton />}>
       <SyncNotice />
       <FoodCard profile={profile} foods={foods} />
       <WorkoutCard profile={profile} log={log} history={history} fitness={fitness} />
@@ -263,7 +265,7 @@ function RemindersCard({ now, reminders }: { now: Date; reminders: ReturnType<ty
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   tileHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 },
   open: { flexDirection: 'row', alignItems: 'center', gap: 2 },
   openText: { color: colors.link, fontSize: 13, fontWeight: '700' },
@@ -278,8 +280,8 @@ const styles = StyleSheet.create({
   ring: { width: 64, height: 64, borderRadius: 32, borderWidth: 5, alignItems: 'center', justifyContent: 'center' },
   ringNum: { fontSize: 22, fontWeight: '800', color: colors.ink },
   reminder: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: colors.field, borderRadius: 10, paddingVertical: 10, paddingHorizontal: 12, marginBottom: 6, borderLeftWidth: 4 },
-  reminderNext: { backgroundColor: '#17233D' },
+  reminderNext: { backgroundColor: colors.highlight },
   reminderTime: { fontSize: 15, fontWeight: '700', color: colors.ink, width: 76 },
   reminderTitle: { flex: 1, fontSize: 14, color: colors.ink },
   nextTag: { fontSize: 11, fontWeight: '800', color: colors.accent, textTransform: 'uppercase', letterSpacing: 0.5 },
-});
+}));

@@ -4,6 +4,7 @@ import type { DietPrefs } from '../lib/mealPrep';
 import { pickRestaurantMeals, PLACE_SITES, PLACES, type RestaurantMeal } from '../lib/restaurants';
 import { MacroLine } from './MacroLine';
 import { card, colors } from './Screen';
+import { themed } from '../lib/theme';
 
 /** Meals shown per restaurant before "Show more". */
 const PER_PLACE = 2;
@@ -139,7 +140,7 @@ export function EatOut({
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   leftRow: { flexDirection: 'row', gap: 12 },
   big: { fontSize: 30, fontWeight: '800', color: colors.ink },
   body: { fontSize: 15, color: colors.ink, lineHeight: 21 },
@@ -162,4 +163,4 @@ const styles = StyleSheet.create({
   buttonText: { fontSize: 15, fontWeight: '700', color: '#fff' },
   more: { borderRadius: 12, borderWidth: 1, borderColor: colors.line, paddingVertical: 11, alignItems: 'center', marginBottom: 6 },
   moreText: { fontSize: 15, fontWeight: '700', color: colors.ink },
-});
+}));

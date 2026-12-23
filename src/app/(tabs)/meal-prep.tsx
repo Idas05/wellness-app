@@ -37,6 +37,7 @@ import { calculatePlan, loadDay, loadProfile, MEALS, mealOf, recentFoodNames, sa
 import { RECIPE_LIBRARY } from '../../lib/recipeLibrary';
 import { newId } from '../../lib/reminders';
 import { addRecipe, loadGrocery, saveGrocery, type GroceryList } from '../../lib/grocery';
+import { themed } from '../../lib/theme';
 
 const PAGE = 3;
 const SEARCH_PAGE = 10;
@@ -470,7 +471,7 @@ function PrefsForm({ initial, onDone, onCancel }: { initial: DietPrefs | null; o
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   modes: { flexDirection: 'row', backgroundColor: colors.card, borderRadius: 14, borderWidth: 1, borderColor: colors.line, padding: 4, marginBottom: 12 },
   mode: { flex: 1, paddingVertical: 10, borderRadius: 10, alignItems: 'center' },
   modeOn: { backgroundColor: colors.accent },
@@ -482,7 +483,7 @@ const styles = StyleSheet.create({
   big: { fontSize: 30, fontWeight: '800', color: colors.ink },
   body: { fontSize: 15, color: colors.ink, lineHeight: 21, marginTop: 4 },
   muted: { fontSize: 13, color: colors.muted, lineHeight: 18 },
-  link: { color: '#60A5FA', fontWeight: '700', fontSize: 14 },
+  link: { color: colors.link, fontWeight: '700', fontSize: 14 },
   prefRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 12, paddingTop: 12, borderTopWidth: 1, borderTopColor: colors.line },
   recipeName: { fontSize: 18, fontWeight: '800', color: colors.ink },
   meta: { fontSize: 14, fontWeight: '600', color: colors.ink, marginTop: 4 },
@@ -501,7 +502,7 @@ const styles = StyleSheet.create({
   refresh: { backgroundColor: colors.card, borderRadius: 14, borderWidth: 1, borderColor: colors.line, paddingVertical: 15, alignItems: 'center', marginBottom: 8 },
   refreshText: { fontSize: 16, fontWeight: '700', color: colors.ink },
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  pick: { paddingVertical: 9, paddingHorizontal: 14, borderRadius: 14, borderWidth: 1, borderColor: colors.line, backgroundColor: '#151D30' },
+  pick: { paddingVertical: 9, paddingHorizontal: 14, borderRadius: 14, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.field },
   pickText: { fontSize: 14, fontWeight: '700', color: colors.ink },
   pickHint: { fontSize: 11, color: colors.muted, marginTop: 1 },
   cancel: { fontSize: 15, color: colors.muted, fontWeight: '600' },
@@ -509,4 +510,4 @@ const styles = StyleSheet.create({
   searchIcon: { fontSize: 20, color: colors.muted },
   searchInput: { flex: 1, minWidth: 0, paddingVertical: 14, fontSize: 16, color: colors.ink, outlineWidth: 0 },
   clear: { fontSize: 15, color: colors.muted, padding: 4 },
-});
+}));

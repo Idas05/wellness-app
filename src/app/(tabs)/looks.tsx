@@ -24,6 +24,7 @@ import {
 } from '../../lib/habits';
 import { DAY_LABELS } from '../../lib/reminders';
 import { useApp } from '../../lib/store';
+import { themed } from '../../lib/theme';
 
 const GREEN = '#22C55E';
 
@@ -295,7 +296,7 @@ function Picker({ existing, firstTime, onDone, onCancel }: { existing: Habit[]; 
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   todayHead: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', marginBottom: 10 },
   big: { fontSize: 40, fontWeight: '800', color: colors.ink },
   bigOf: { fontSize: 20, fontWeight: '700', color: colors.muted },
@@ -311,7 +312,7 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center' },
   rowLine: { borderTopWidth: 1, borderTopColor: colors.line },
   rowMain: { flex: 1, flexDirection: 'row', alignItems: 'center', paddingVertical: 12, gap: 12 },
-  check: { width: 28, height: 28, borderRadius: 14, borderWidth: 2, borderColor: '#3A4766', alignItems: 'center', justifyContent: 'center' },
+  check: { width: 28, height: 28, borderRadius: 14, borderWidth: 2, borderColor: colors.check, alignItems: 'center', justifyContent: 'center' },
   checkOn: { backgroundColor: GREEN, borderColor: GREEN },
   checkMark: { color: '#05070D', fontWeight: '900', fontSize: 15 },
   rowEmoji: { fontSize: 22 },
@@ -335,4 +336,4 @@ const styles = StyleSheet.create({
   emptyTitle: { fontSize: 18, fontWeight: '800', color: colors.ink, marginBottom: 6 },
   body: { fontSize: 15, color: colors.ink, lineHeight: 21 },
   muted: { fontSize: 13, color: colors.muted },
-});
+}));

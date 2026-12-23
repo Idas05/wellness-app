@@ -5,6 +5,7 @@ import { card, colors } from './Screen';
 import { getOrCreateToken } from '../lib/sleep';
 import { useApp } from '../lib/store';
 import { supabase } from '../lib/supabase';
+import { themed } from '../lib/theme';
 
 const ENDPOINT = `${process.env.EXPO_PUBLIC_SUPABASE_URL ?? ''}/rest/v1/rpc/ingest_sleep`;
 const KEY = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY ?? '';
@@ -52,7 +53,7 @@ export function AppleWatchSetup() {
             </Pressable>
           </>
         ) : tokenError ? (
-          <Text style={[styles.body, { color: '#FCA5A5' }]}>{tokenError}</Text>
+          <Text style={[styles.body, { color: colors.dangerText }]}>{tokenError}</Text>
         ) : folded ? (
           <>
             <Text style={styles.body}>Connected. {sleep.length} night(s) received.</Text>
@@ -112,7 +113,7 @@ export function CopyRow({
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   body: { fontSize: 15, color: colors.ink, lineHeight: 21 },
   small: { fontSize: 13, color: colors.muted, marginTop: 10 },
   button: { marginTop: 14, backgroundColor: colors.accent, borderRadius: 14, padding: 14, alignItems: 'center' },
@@ -129,6 +130,6 @@ const styles = StyleSheet.create({
   },
   copyLabel: { fontSize: 12, fontWeight: '700', color: colors.muted, textTransform: 'uppercase' },
   copyValue: { fontSize: 14, color: colors.ink, marginTop: 2 },
-  link: { color: '#60A5FA', fontWeight: '700' },
-  copyAction: { fontSize: 14, fontWeight: '700', color: '#60A5FA' },
-});
+  link: { color: colors.link, fontWeight: '700' },
+  copyAction: { fontSize: 14, fontWeight: '700', color: colors.link },
+}));
