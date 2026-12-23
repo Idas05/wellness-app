@@ -25,6 +25,7 @@ import { decimalText } from '../lib/numbers';
 import { loadProfile, saveProfile, todayKey, type CalorieProfile } from '../lib/nutrition';
 import { useApp } from '../lib/store';
 import { MAX_WEEKS, weightTrend, type WeightTrend } from '../lib/weightTrend';
+import { themed } from '../lib/theme';
 
 function shortDate(d: string): string {
   const [y, m, day] = d.split('-').map(Number);
@@ -541,10 +542,10 @@ function PhotoThumb({ id, style, contain }: { id: string; style: object; contain
   return <Image source={{ uri }} style={style} resizeMode={contain ? 'contain' : 'cover'} />;
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   back: { marginBottom: 12, alignSelf: 'flex-start' },
   backText: { color: colors.link, fontWeight: '700', fontSize: 15 },
-  nudge: { backgroundColor: '#0F1E3A' },
+  nudge: { backgroundColor: colors.highlight },
   nudgeText: { fontSize: 15, color: colors.ink, lineHeight: 21, fontWeight: '600' },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   field: { width: '48%', flexGrow: 1 },
@@ -598,4 +599,4 @@ const styles = StyleSheet.create({
   modalCard: { backgroundColor: colors.card, borderRadius: 18, padding: 14, borderWidth: 1, borderColor: colors.line, width: '100%', maxWidth: 560, alignSelf: 'center' },
   modalTitle: { fontSize: 17, fontWeight: '800', color: colors.ink, marginBottom: 10 },
   bigImg: { width: '100%', aspectRatio: 3 / 4, borderRadius: 12, backgroundColor: colors.bg, marginBottom: 12 },
-});
+}));

@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle, Line, Path, Text as SvgText } from 'react-native-svg';
 import { colors } from './Screen';
+import { themed } from '../lib/theme';
 
 type Point = { date: string; value: number };
 
@@ -154,11 +155,11 @@ export function BodyChart({
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   empty: { paddingVertical: 28, alignItems: 'center' },
   emptyText: { fontSize: 14, color: colors.muted, textAlign: 'center', lineHeight: 20 },
   readout: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', marginBottom: 4 },
   readValue: { fontSize: 24, fontWeight: '800', color: colors.ink },
   readUnit: { fontSize: 14, fontWeight: '700', color: colors.muted },
   readDate: { fontSize: 13, color: colors.muted, fontWeight: '600' },
-});
+}));

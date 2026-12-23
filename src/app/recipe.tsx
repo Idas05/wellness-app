@@ -9,6 +9,7 @@ import { displayName, type FoodItem } from '../lib/foods';
 import { roundMacros } from '../lib/macros';
 import { deleteRecipe, loadRecipes, recipeTotal, saveRecipe, type Ingredient } from '../lib/recipes';
 import { newId } from '../lib/reminders';
+import { themed } from '../lib/theme';
 
 export default function RecipeScreen() {
   const { id } = useLocalSearchParams<{ id?: string; meal?: string }>();
@@ -163,11 +164,11 @@ export default function RecipeScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   back: { marginBottom: 12, alignSelf: 'flex-start' },
-  backText: { color: '#60A5FA', fontWeight: '700', fontSize: 15 },
+  backText: { color: colors.link, fontWeight: '700', fontSize: 15 },
   label: { fontSize: 13, fontWeight: '700', color: colors.muted, textTransform: 'uppercase', marginBottom: 6 },
-  input: { backgroundColor: '#151D30', borderRadius: 12, borderWidth: 1, borderColor: colors.line, padding: 12, fontSize: 16, color: colors.ink },
+  input: { backgroundColor: colors.field, borderRadius: 12, borderWidth: 1, borderColor: colors.line, padding: 12, fontSize: 16, color: colors.ink },
   muted: { fontSize: 13, color: colors.muted, marginTop: 2 },
   ingRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10, borderTopWidth: 1, borderTopColor: colors.line },
   ingName: { fontSize: 15, fontWeight: '600', color: colors.ink },
@@ -185,4 +186,4 @@ const styles = StyleSheet.create({
   modalBody: { padding: 16, width: '100%', maxWidth: 640, alignSelf: 'center' },
   modalHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 },
   modalTitle: { fontSize: 24, fontWeight: '800', color: colors.ink },
-});
+}));

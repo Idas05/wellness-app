@@ -5,6 +5,7 @@ import { scaleMacros, type Macros } from '../lib/macros';
 import { MacroLine } from './MacroLine';
 import { colors } from './Screen';
 import { decimalText } from '../lib/numbers';
+import { themed } from '../lib/theme';
 
 const MAX_SERVINGS = 50;
 const MAX_GRAMS = 5000;
@@ -127,26 +128,26 @@ export function FoodDetailSheet({
   );
 }
 
-const styles = StyleSheet.create({
-  tooMuch: { color: '#FCA5A5', fontSize: 14, textAlign: 'center', marginTop: 10 },
+const styles = themed(() => StyleSheet.create({
+  tooMuch: { color: colors.dangerText, fontSize: 14, textAlign: 'center', marginTop: 10 },
   backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.65)', justifyContent: 'flex-end', alignItems: 'center' },
-  sheet: { backgroundColor: '#0E1422', borderTopWidth: 1, borderColor: '#24314D', borderTopLeftRadius: 20, borderTopRightRadius: 20, padding: 20, paddingBottom: 32, width: '100%', maxWidth: 560 },
+  sheet: { backgroundColor: colors.card, borderTopWidth: 1, borderColor: colors.border, borderTopLeftRadius: 20, borderTopRightRadius: 20, padding: 20, paddingBottom: 32, width: '100%', maxWidth: 560 },
   title: { fontSize: 22, fontWeight: '800', color: colors.ink },
   brand: { fontSize: 14, color: colors.muted, marginTop: 2 },
   calBox: { flexDirection: 'row', alignItems: 'baseline', gap: 8, marginTop: 12, marginBottom: 6 },
   calBig: { fontSize: 36, fontWeight: '800', color: colors.ink },
   calUnit: { fontSize: 16, fontWeight: '600', color: colors.muted },
   label: { fontSize: 13, fontWeight: '700', color: colors.muted, textTransform: 'uppercase', marginTop: 14, marginBottom: 8 },
-  option: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 10, padding: 12, borderRadius: 12, backgroundColor: '#151D30', borderWidth: 1, borderColor: colors.line },
+  option: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 10, padding: 12, borderRadius: 12, backgroundColor: colors.field, borderWidth: 1, borderColor: colors.line },
   optionOn: { backgroundColor: colors.accent, borderColor: colors.accent },
   optionText: { flex: 1, minWidth: 0, fontSize: 15, fontWeight: '600', color: colors.ink },
   optionCal: { fontSize: 14, color: colors.muted, fontWeight: '600' },
   qtyRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  stepBtn: { width: 48, height: 48, borderRadius: 24, backgroundColor: '#151D30', borderWidth: 1, borderColor: colors.line, alignItems: 'center', justifyContent: 'center' },
+  stepBtn: { width: 48, height: 48, borderRadius: 24, backgroundColor: colors.field, borderWidth: 1, borderColor: colors.line, alignItems: 'center', justifyContent: 'center' },
   stepText: { fontSize: 24, fontWeight: '700', color: colors.ink },
-  qtyInput: { flex: 1, minWidth: 0, backgroundColor: '#151D30', borderRadius: 12, borderWidth: 1, borderColor: colors.line, padding: 12, fontSize: 18, fontWeight: '700', color: colors.ink, textAlign: 'center' },
+  qtyInput: { flex: 1, minWidth: 0, backgroundColor: colors.field, borderRadius: 12, borderWidth: 1, borderColor: colors.line, padding: 12, fontSize: 18, fontWeight: '700', color: colors.ink, textAlign: 'center' },
   button: { marginTop: 18, backgroundColor: colors.accent, borderRadius: 14, padding: 15, alignItems: 'center' },
   buttonText: { color: '#fff', fontSize: 16, fontWeight: '700' },
   secondary: { marginTop: 6, padding: 10, alignItems: 'center' },
   secondaryText: { fontSize: 15, color: colors.muted, fontWeight: '600' },
-});
+}));

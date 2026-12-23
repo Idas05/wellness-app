@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { displayName, searchCommon, searchOnline, type FoodItem } from '../lib/foods';
 import { card, colors } from './Screen';
+import { themed } from '../lib/theme';
 
 /** A search bar with results from the built-in list and Open Food Facts. */
 export function FoodSearch({
@@ -121,12 +122,12 @@ export function FoodRow({ food, first, onPress, right }: { food: FoodItem; first
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   searchBox: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    backgroundColor: '#151D30',
+    backgroundColor: colors.field,
     borderRadius: 14,
     borderWidth: 1,
     borderColor: colors.line,
@@ -142,5 +143,5 @@ const styles = StyleSheet.create({
   name: { fontSize: 16, fontWeight: '600', color: colors.ink },
   sub: { fontSize: 13, color: colors.muted, marginTop: 2 },
   cal: { fontSize: 15, fontWeight: '700', color: colors.ink },
-  plus: { fontSize: 18, color: '#60A5FA', fontWeight: '700' },
-});
+  plus: { fontSize: 18, color: colors.link, fontWeight: '700' },
+}));

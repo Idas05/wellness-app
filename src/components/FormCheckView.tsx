@@ -1,6 +1,7 @@
 import { StyleSheet } from 'react-native';
 import { WebView } from 'react-native-webview';
 import type { FormCheckMessage } from './FormCheckView.types';
+import { colors, themed } from '../lib/theme';
 
 // The form checker runs as a web page (camera + free on-device pose tracker), so the
 // phone app shows the published page in a WebView with camera access allowed.
@@ -26,4 +27,4 @@ export function FormCheckView({ exercise, onMessage }: { exercise: string; onMes
   );
 }
 
-const styles = StyleSheet.create({ web: { flex: 1, backgroundColor: '#05070D' } });
+const styles = themed(() => StyleSheet.create({ web: { flex: 1, backgroundColor: colors.bg } }));

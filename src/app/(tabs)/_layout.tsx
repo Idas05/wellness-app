@@ -2,6 +2,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { Tabs, type BottomTabBarProps } from 'expo-router/js-tabs';
 import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { colors, themed } from '../../lib/theme';
 
 type IconName = keyof typeof Ionicons.glyphMap;
 
@@ -56,7 +57,7 @@ function PillTabBar({ state, emitter, navigateToTab }: BottomTabBarProps) {
               accessibilityLabel={tab.label}
               style={[styles.item, { width: focused ? widths.active : widths.idle }, focused && styles.itemActive]}
             >
-              <Ionicons name={focused ? tab.iconActive : tab.icon} size={focused ? 20 : 23} color={focused ? '#fff' : '#8C98B3'} />
+              <Ionicons name={focused ? tab.iconActive : tab.icon} size={focused ? 20 : 23} color={focused ? '#fff' : colors.muted} />
               {/* Only the open tab shows its name, which keeps the bar clean and leaves room for more tabs. */}
               {focused ? (
                 <Text style={styles.label} numberOfLines={1}>
@@ -75,7 +76,7 @@ export default function TabsLayout() {
   return (
     <Tabs
       tabBar={(props) => <PillTabBar {...props} />}
-      screenOptions={{ headerShown: false, sceneStyle: { backgroundColor: '#05070D' } }}
+      screenOptions={{ headerShown: false, sceneStyle: { backgroundColor: colors.bg } }}
     >
       <Tabs.Screen name="index" options={{ title: 'Today' }} />
       <Tabs.Screen name="reminders" options={{ title: 'Reminders' }} />
@@ -89,14 +90,14 @@ export default function TabsLayout() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   wrap: { position: 'absolute', left: 10, right: 10, alignItems: 'center' },
   bar: {
     flexDirection: 'row',
-    backgroundColor: 'rgba(14,20,34,0.92)',
+    backgroundColor: colors.tabBar,
     borderRadius: 999,
     borderWidth: 1,
-    borderColor: '#24314D',
+    borderColor: colors.border,
     padding: 4,
     width: '100%',
     maxWidth: 480,
@@ -109,4 +110,4 @@ const styles = StyleSheet.create({
   item: { alignItems: 'center', justifyContent: 'center', height: 48, borderRadius: 999, overflow: 'hidden' },
   itemActive: { flexDirection: 'row', gap: 6, paddingHorizontal: 10, backgroundColor: '#3B82F6' },
   label: { flexShrink: 1, color: '#fff', fontSize: 13, fontWeight: '700' },
-});
+}));

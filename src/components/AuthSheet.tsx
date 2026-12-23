@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { ActivityIndicator, KeyboardAvoidingView, Modal, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { supabase } from '../lib/supabase';
+import { colors, themed } from '../lib/theme';
 
 type Props = {
   visible: boolean;
@@ -143,10 +144,10 @@ export function AuthSheet({ visible, onClose, recovering = false, onRecovered }:
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.65)', justifyContent: 'flex-end', alignItems: 'center' },
   sheet: {
-    backgroundColor: '#0E1422', borderTopWidth: 1, borderColor: '#24314D',
+    backgroundColor: colors.card, borderTopWidth: 1, borderColor: colors.border,
     borderTopLeftRadius: 20,
     borderTopRightRadius: 20,
     padding: 20,
@@ -154,21 +155,21 @@ const styles = StyleSheet.create({
     width: '100%',
     maxWidth: 560,
   },
-  heading: { fontSize: 22, fontWeight: '700', color: '#EEF2FF' },
-  sub: { fontSize: 14, color: '#8C98B3', marginTop: 4, marginBottom: 16 },
+  heading: { fontSize: 22, fontWeight: '700', color: colors.ink },
+  sub: { fontSize: 14, color: colors.muted, marginTop: 4, marginBottom: 16 },
   input: {
-    backgroundColor: '#151D30',
+    backgroundColor: colors.field,
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: '#1F2A40',
+    borderColor: colors.line,
     padding: 12,
     fontSize: 16,
-    color: '#EEF2FF',
+    color: colors.ink,
     marginBottom: 10,
   },
-  message: { color: '#FCA5A5', fontSize: 14, marginBottom: 6 },
+  message: { color: colors.dangerText, fontSize: 14, marginBottom: 6 },
   primary: { marginTop: 8, backgroundColor: '#3B82F6', borderRadius: 14, padding: 16, alignItems: 'center' },
   primaryText: { color: '#fff', fontSize: 16, fontWeight: '700' },
   secondary: { marginTop: 8, padding: 10, alignItems: 'center' },
-  secondaryText: { fontSize: 15, color: '#8C98B3', fontWeight: '600' },
-});
+  secondaryText: { fontSize: 15, color: colors.muted, fontWeight: '600' },
+}));

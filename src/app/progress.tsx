@@ -6,6 +6,7 @@ import { exportCsv } from '../lib/exportCsv';
 import { round1 } from '../lib/numbers';
 import { todayKey } from '../lib/nutrition';
 import { historyCsv, loadHistory, topWeight, volume, type HistoryEntry } from '../lib/workout';
+import { themed } from '../lib/theme';
 
 function shortDate(d: string): string {
   const [y, m, day] = d.split('-').map(Number);
@@ -117,9 +118,9 @@ export default function ProgressScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   back: { marginBottom: 12, alignSelf: 'flex-start' },
-  backText: { color: '#60A5FA', fontWeight: '700', fontSize: 15 },
+  backText: { color: colors.link, fontWeight: '700', fontSize: 15 },
   body: { fontSize: 16, color: colors.ink, lineHeight: 22 },
   muted: { fontSize: 14, color: colors.muted, marginTop: 2, marginBottom: 10 },
   hint: { fontSize: 13, color: colors.muted, textAlign: 'center', marginTop: 6, marginBottom: 12 },
@@ -138,4 +139,4 @@ const styles = StyleSheet.create({
   cDate: { width: 52 },
   cSets: { flex: 1, minWidth: 0 },
   cNum: { width: 56, textAlign: 'right' },
-});
+}));

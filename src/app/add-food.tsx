@@ -11,6 +11,7 @@ import { loadDay, MEALS, saveDay, foodDayKey, type MealId } from '../lib/nutriti
 import { loadRecipes, macrosPerServing, perServing, type Recipe } from '../lib/recipes';
 import { newId } from '../lib/reminders';
 import { decimalText } from '../lib/numbers';
+import { themed } from '../lib/theme';
 
 const isMeal = (m: unknown): m is MealId => MEALS.some((x) => x.id === m);
 
@@ -199,11 +200,11 @@ function QuickAdd({ visible, mealLabel, onClose, onAdd }: { visible: boolean; me
             ))}
           </View>
           {macrosOff ? (
-            <Text style={[styles.muted, { color: '#FCA5A5', marginTop: 10 }]}>
+            <Text style={[styles.muted, { color: colors.dangerText, marginTop: 10 }]}>
               Those grams add up to about {macroCal.toLocaleString()} cal, more than the {calories.toLocaleString()} you entered. Check the numbers.
             </Text>
           ) : null}
-          {calories >= 10000 ? <Text style={[styles.muted, { color: '#FCA5A5', marginTop: 10 }]}>That's a lot. Check the calories.</Text> : null}
+          {calories >= 10000 ? <Text style={[styles.muted, { color: colors.dangerText, marginTop: 10 }]}>That's a lot. Check the calories.</Text> : null}
           <Pressable onPress={add} disabled={!ok} style={[styles.button, !ok && { opacity: 0.4 }]}>
             <Text style={styles.buttonText}>Add {ok ? `${calories} cal` : ''}</Text>
           </Pressable>
@@ -216,9 +217,9 @@ function QuickAdd({ visible, mealLabel, onClose, onAdd }: { visible: boolean; me
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   back: { marginBottom: 12, alignSelf: 'flex-start' },
-  backText: { color: '#60A5FA', fontWeight: '700', fontSize: 15 },
+  backText: { color: colors.link, fontWeight: '700', fontSize: 15 },
   meals: { flexDirection: 'row', gap: 6, marginBottom: 14 },
   mealChip: { flex: 1, minWidth: 0, alignItems: 'center', paddingVertical: 9, borderRadius: 999, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.card },
   chipOn: { backgroundColor: colors.accent, borderColor: colors.accent },
@@ -239,12 +240,12 @@ const styles = StyleSheet.create({
   tabTextOn: { color: colors.ink },
   muted: { fontSize: 14, color: colors.muted, lineHeight: 20 },
   editLink: { alignSelf: 'flex-start', marginTop: -6, marginBottom: 8 },
-  link: { color: '#60A5FA', fontWeight: '700', fontSize: 13 },
+  link: { color: colors.link, fontWeight: '700', fontSize: 13 },
   backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.65)', justifyContent: 'flex-end', alignItems: 'center' },
-  sheet: { backgroundColor: '#0E1422', borderTopWidth: 1, borderColor: '#24314D', borderTopLeftRadius: 20, borderTopRightRadius: 20, padding: 20, paddingBottom: 32, width: '100%', maxWidth: 560 },
+  sheet: { backgroundColor: colors.card, borderTopWidth: 1, borderColor: colors.border, borderTopLeftRadius: 20, borderTopRightRadius: 20, padding: 20, paddingBottom: 32, width: '100%', maxWidth: 560 },
   sheetTitle: { fontSize: 22, fontWeight: '800', color: colors.ink, marginBottom: 4 },
-  input: { backgroundColor: '#151D30', borderRadius: 12, borderWidth: 1, borderColor: colors.line, padding: 12, fontSize: 16, color: colors.ink },
+  input: { backgroundColor: colors.field, borderRadius: 12, borderWidth: 1, borderColor: colors.line, padding: 12, fontSize: 16, color: colors.ink },
   button: { marginTop: 14, backgroundColor: colors.accent, borderRadius: 14, padding: 15, alignItems: 'center' },
   buttonText: { color: '#fff', fontSize: 16, fontWeight: '700' },
   secondaryText: { fontSize: 15, color: colors.muted, fontWeight: '600' },
-});
+}));

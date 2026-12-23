@@ -23,6 +23,7 @@ import {
 } from '../../lib/workout';
 import { decimalText, digitsText } from '../../lib/numbers';
 import { daysSinceLast, loadEntries, series, type BodyEntry } from '../../lib/body';
+import { themed } from '../../lib/theme';
 
 export default function WorkoutScreen() {
   const [profile, setProfile] = useState<CalorieProfile | null | undefined>(undefined);
@@ -409,7 +410,7 @@ function ExerciseRow({
               accessibilityLabel={`Check form for ${exercise.name}`}
               style={[styles.smallBtn, styles.formBtn]}
             >
-              <Text style={[styles.smallBtnText, { color: '#60A5FA' }]}>Check Form</Text>
+              <Text style={[styles.smallBtnText, { color: colors.link }]}>Check Form</Text>
             </Pressable>
             <Pressable
               onPress={() => onLock(rows)}
@@ -427,11 +428,11 @@ function ExerciseRow({
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   body: { fontSize: 16, color: colors.ink, lineHeight: 22 },
   muted: { fontSize: 14, color: colors.muted, marginTop: 4 },
   small: { fontSize: 13, color: colors.muted, marginTop: 10, lineHeight: 18 },
-  link: { color: '#60A5FA', fontWeight: '700', fontSize: 14, marginBottom: 12 },
+  link: { color: colors.link, fontWeight: '700', fontSize: 14, marginBottom: 12 },
   button: { marginTop: 14, backgroundColor: colors.accent, borderRadius: 14, padding: 14, alignItems: 'center' },
   buttonText: { color: '#fff', fontSize: 16, fontWeight: '700' },
   week: { flexDirection: 'row', gap: 6, marginBottom: 14 },
@@ -466,7 +467,7 @@ const styles = StyleSheet.create({
   logInput: {
     flex: 1,
     minWidth: 0,
-    backgroundColor: '#151D30',
+    backgroundColor: colors.field,
     borderRadius: 10,
     borderWidth: 1,
     borderColor: colors.line,
@@ -476,17 +477,17 @@ const styles = StyleSheet.create({
     color: colors.ink,
   },
   logActions: { flexDirection: 'row', gap: 8, marginTop: 4, flexWrap: 'wrap' },
-  smallBtn: { paddingVertical: 10, paddingHorizontal: 14, borderRadius: 10, backgroundColor: '#151D30', borderWidth: 1, borderColor: colors.line },
-  formBtn: { borderColor: '#60A5FA' },
+  smallBtn: { paddingVertical: 10, paddingHorizontal: 14, borderRadius: 10, backgroundColor: colors.field, borderWidth: 1, borderColor: colors.line },
+  formBtn: { borderColor: colors.link },
   doneBtn: { backgroundColor: colors.accent, borderColor: colors.accent, marginLeft: 'auto' },
   smallBtnText: { fontSize: 14, fontWeight: '700', color: colors.ink },
   exName: { fontSize: 16, fontWeight: '600', color: colors.ink },
   note: { fontSize: 13, color: colors.muted, marginTop: 2 },
   sets: { fontSize: 15, fontWeight: '700', color: colors.ink },
-  cardio: { backgroundColor: '#0F1E3A' },
+  cardio: { backgroundColor: colors.highlight },
   cardioRow: { flexDirection: 'row', alignItems: 'baseline', gap: 6 },
   cardioMin: { fontSize: 30, fontWeight: '800', color: colors.ink },
   cardioUnit: { fontSize: 15, fontWeight: '700', color: colors.muted },
-  cardioSetting: { fontSize: 15, fontWeight: '700', color: '#60A5FA', marginTop: 2 },
+  cardioSetting: { fontSize: 15, fontWeight: '700', color: colors.link, marginTop: 2 },
   cardioWhat: { fontSize: 17, fontWeight: '700', color: colors.ink, marginLeft: 8, flexShrink: 1 },
-});
+}));

@@ -8,6 +8,7 @@ import { EXERCISE_GOAL, fetchFitnessDays, STEP_GOAL, type FitnessDay } from '../
 import { todayKey } from '../../lib/nutrition';
 import { getOrCreateToken } from '../../lib/sleep';
 import { useApp } from '../../lib/store';
+import { themed } from '../../lib/theme';
 
 const ENDPOINT = `${process.env.EXPO_PUBLIC_SUPABASE_URL ?? ''}/rest/v1/rpc/ingest_fitness`;
 const KEY = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY ?? '';
@@ -93,7 +94,7 @@ export default function FitnessTrackScreen() {
                   return (
                     <View key={d.day} style={styles.barCol}>
                       <Text style={styles.barValue}>{d.steps == null ? '' : d.steps >= 1000 ? `${(d.steps / 1000).toFixed(1)}k` : d.steps}</Text>
-                      <View style={[styles.bar, { height: h, backgroundColor: hit ? '#3B82F6' : '#24314D' }]} />
+                      <View style={[styles.bar, { height: h, backgroundColor: hit ? '#3B82F6' : colors.border }]} />
                       <Text style={styles.barLabel}>{d.day === todayKey() ? 'Today' : new Date(`${d.day}T12:00:00`).toLocaleDateString([], { weekday: 'short' })}</Text>
                     </View>
                   );
@@ -183,7 +184,7 @@ function FitnessSetup({ hasData, count, onCheck, signedIn, onSignIn }: { hasData
           </Pressable>
         </>
       ) : tokenError ? (
-        <Text style={[styles.body, { color: '#FCA5A5' }]}>{tokenError}</Text>
+        <Text style={[styles.body, { color: colors.dangerText }]}>{tokenError}</Text>
       ) : hasData && !open ? (
         <>
           <Text style={styles.body}>Connected. {count} day(s) received.</Text>
@@ -213,9 +214,9 @@ function FitnessSetup({ hasData, count, onCheck, signedIn, onSignIn }: { hasData
   );
 }
 
-const styles = StyleSheet.create({
-  banner: { backgroundColor: '#2A1418' },
-  bannerText: { color: '#FCA5A5', fontSize: 14, fontWeight: '600' },
+const styles = themed(() => StyleSheet.create({
+  banner: { backgroundColor: colors.dangerBg },
+  bannerText: { color: colors.dangerText, fontSize: 14, fontWeight: '600' },
   big: { fontSize: 44, fontWeight: '800', color: colors.ink, lineHeight: 48 },
   bigUnit: { fontSize: 15, fontWeight: '600', color: colors.muted },
   goalHead: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 6 },
@@ -237,8 +238,8 @@ const styles = StyleSheet.create({
   body: { fontSize: 15, color: colors.ink, lineHeight: 21 },
   muted: { fontSize: 13, color: colors.muted },
   small: { fontSize: 13, color: colors.muted, marginTop: 10 },
-  link: { color: '#60A5FA', fontWeight: '700' },
+  link: { color: colors.link, fontWeight: '700' },
   button: { marginTop: 14, backgroundColor: colors.accent, borderRadius: 14, padding: 14, alignItems: 'center' },
   buttonLight: { backgroundColor: colors.bg, borderWidth: 1, borderColor: colors.line },
   buttonText: { color: '#fff', fontSize: 16, fontWeight: '700' },
-});
+}));

@@ -6,6 +6,7 @@ import { card, colors, Screen } from '../components/Screen';
 import { AISLES, amountLabel, buildItems, EMPTY_LIST, listText, loadGrocery, saveGrocery, type GroceryItem, type GroceryList } from '../lib/grocery';
 import { newId } from '../lib/reminders';
 import { useApp } from '../lib/store';
+import { themed } from '../lib/theme';
 
 const AISLE_ICON: Record<string, string> = {
   Produce: '🥬',
@@ -261,7 +262,7 @@ function ItemRow({ item, first, done, onToggle, onRemove, showFrom }: { item: Gr
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   back: { marginBottom: 12, alignSelf: 'flex-start' },
   backText: { color: colors.link, fontWeight: '700', fontSize: 15 },
   body: { fontSize: 15, color: colors.ink, lineHeight: 21 },
@@ -279,7 +280,7 @@ const styles = StyleSheet.create({
   addBtn: { backgroundColor: colors.accent, borderRadius: 14, paddingHorizontal: 18, justifyContent: 'center' },
   itemRow: { flexDirection: 'row', alignItems: 'center' },
   itemMain: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 11 },
-  box: { width: 24, height: 24, borderRadius: 7, borderWidth: 2, borderColor: '#3A4763', alignItems: 'center', justifyContent: 'center' },
+  box: { width: 24, height: 24, borderRadius: 7, borderWidth: 2, borderColor: colors.check, alignItems: 'center', justifyContent: 'center' },
   boxOn: { backgroundColor: colors.accent, borderColor: colors.accent },
   tick: { color: '#fff', fontSize: 14, fontWeight: '800' },
   itemName: { fontSize: 16, color: colors.ink, fontWeight: '600' },
@@ -292,4 +293,4 @@ const styles = StyleSheet.create({
   darkText: { fontSize: 16, fontWeight: '700', color: '#fff' },
   clearBtn: { padding: 14, alignItems: 'center' },
   clearText: { fontSize: 15, color: colors.muted, fontWeight: '600' },
-});
+}));

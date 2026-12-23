@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { newHabitId, TIMES, type Habit, type HabitTime } from '../lib/habits';
 import { ALL_DAYS, DAY_LABELS } from '../lib/reminders';
+import { colors, themed } from '../lib/theme';
 
 const EMOJIS = ['🫧', '💧', '🧴', '🧪', '🪥', '🦷', '💇', '🪒', '🧖', '💅', '👄', '🚰', '🧍', '🌿', '🛏️', '😴', '🥗', '💪', '🧘', '✨'];
 
@@ -109,31 +110,31 @@ export function HabitEditor({ visible, initial, nextOrder, onSave, onDelete, onC
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.65)', justifyContent: 'flex-end', alignItems: 'center' },
   sheet: {
-    backgroundColor: '#0E1422',
+    backgroundColor: colors.card,
     borderTopWidth: 1,
-    borderColor: '#24314D',
+    borderColor: colors.border,
     borderTopLeftRadius: 20,
     borderTopRightRadius: 20,
     maxHeight: '92%',
     width: '100%',
     maxWidth: 560,
   },
-  heading: { fontSize: 22, fontWeight: '700', color: '#EEF2FF', marginBottom: 8 },
-  label: { fontSize: 13, fontWeight: '600', color: '#8C98B3', marginTop: 18, marginBottom: 8, textTransform: 'uppercase' },
+  heading: { fontSize: 22, fontWeight: '700', color: colors.ink, marginBottom: 8 },
+  label: { fontSize: 13, fontWeight: '600', color: colors.muted, marginTop: 18, marginBottom: 8, textTransform: 'uppercase' },
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  chip: { paddingVertical: 8, paddingHorizontal: 12, borderRadius: 999, borderWidth: 1, borderColor: '#1F2A40', backgroundColor: '#151D30' },
-  chipText: { fontSize: 14, color: '#EEF2FF' },
-  emoji: { width: 44, height: 44, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: '#151D30', borderWidth: 1, borderColor: '#1F2A40' },
+  chip: { paddingVertical: 8, paddingHorizontal: 12, borderRadius: 999, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.field },
+  chipText: { fontSize: 14, color: colors.ink },
+  emoji: { width: 44, height: 44, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.field, borderWidth: 1, borderColor: colors.line },
   on: { backgroundColor: '#3B82F6', borderColor: '#3B82F6' },
-  input: { backgroundColor: '#151D30', borderRadius: 12, borderWidth: 1, borderColor: '#1F2A40', padding: 12, fontSize: 16, color: '#EEF2FF' },
+  input: { backgroundColor: colors.field, borderRadius: 12, borderWidth: 1, borderColor: colors.line, padding: 12, fontSize: 16, color: colors.ink },
   days: { flexDirection: 'row', justifyContent: 'space-between' },
-  day: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: '#151D30', borderWidth: 1, borderColor: '#1F2A40' },
-  dayText: { fontSize: 14, fontWeight: '700', color: '#8C98B3' },
+  day: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.field, borderWidth: 1, borderColor: colors.line },
+  dayText: { fontSize: 14, fontWeight: '700', color: colors.muted },
   primary: { marginTop: 28, backgroundColor: '#3B82F6', borderRadius: 14, padding: 16, alignItems: 'center' },
   primaryText: { color: '#fff', fontSize: 16, fontWeight: '700' },
   secondary: { marginTop: 10, padding: 12, alignItems: 'center' },
-  secondaryText: { fontSize: 16, color: '#8C98B3', fontWeight: '600' },
-});
+  secondaryText: { fontSize: 16, color: colors.muted, fontWeight: '600' },
+}));

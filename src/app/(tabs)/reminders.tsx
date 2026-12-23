@@ -6,6 +6,7 @@ import { NOTIFICATION_LIMIT } from '../../lib/notify';
 import { formatDays, formatTime, notificationsNeeded, type Reminder } from '../../lib/reminders';
 import { Screen } from '../../components/Screen';
 import { useApp } from '../../lib/store';
+import { colors, themed } from '../../lib/theme';
 
 type Filter = CategoryId | 'all';
 
@@ -191,41 +192,41 @@ function FilterChip({ label, active, color, onPress }: { label: string; active: 
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   account: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
-    backgroundColor: '#0E1422',
+    backgroundColor: colors.card,
     borderRadius: 12,
     padding: 12,
     marginBottom: 12,
   },
-  accountText: { flex: 1, color: '#EEF2FF', fontSize: 14 },
-  accountLink: { color: '#60A5FA', fontSize: 14, fontWeight: '700' },
+  accountText: { flex: 1, color: colors.ink, fontSize: 14 },
+  accountLink: { color: colors.link, fontSize: 14, fontWeight: '700' },
   permButton: { backgroundColor: '#3B82F6', borderRadius: 12, padding: 12, marginBottom: 12, alignItems: 'center' },
   permText: { color: '#fff', fontSize: 15, fontWeight: '700' },
-  banner: { backgroundColor: '#2A1418', borderRadius: 12, padding: 12, marginBottom: 12 },
-  bannerText: { color: '#FCA5A5', fontSize: 14 },
-  hint: { color: '#8C98B3', fontSize: 13, marginBottom: 8 },
+  banner: { backgroundColor: colors.dangerBg, borderRadius: 12, padding: 12, marginBottom: 12 },
+  bannerText: { color: colors.dangerText, fontSize: 14 },
+  hint: { color: colors.muted, fontSize: 13, marginBottom: 8 },
   filters: { gap: 8, paddingVertical: 4 },
-  chip: { paddingVertical: 8, paddingHorizontal: 14, borderRadius: 999, borderWidth: 1, borderColor: '#1F2A40', backgroundColor: '#151D30' },
-  chipText: { fontSize: 14, color: '#EEF2FF' },
+  chip: { paddingVertical: 8, paddingHorizontal: 14, borderRadius: 999, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.field },
+  chipText: { fontSize: 14, color: colors.ink },
   empty: { alignItems: 'center', marginTop: 60, paddingHorizontal: 24 },
-  emptyTitle: { fontSize: 18, fontWeight: '700', color: '#EEF2FF' },
-  emptyText: { fontSize: 15, color: '#8C98B3', textAlign: 'center', marginTop: 6 },
-  groupTitle: { fontSize: 15, fontWeight: '700', color: '#8C98B3', marginBottom: 8 },
+  emptyTitle: { fontSize: 18, fontWeight: '700', color: colors.ink },
+  emptyText: { fontSize: 15, color: colors.muted, textAlign: 'center', marginTop: 6 },
+  groupTitle: { fontSize: 15, fontWeight: '700', color: colors.muted, marginBottom: 8 },
   card: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#0E1422',
+    backgroundColor: colors.card,
     borderRadius: 14,
     padding: 14,
     marginBottom: 8,
     borderLeftWidth: 5,
   },
-  cardTime: { fontSize: 22, fontWeight: '700', color: '#EEF2FF' },
-  cardSub: { fontSize: 14, color: '#8C98B3', marginTop: 2 },
+  cardTime: { fontSize: 22, fontWeight: '700', color: colors.ink },
+  cardSub: { fontSize: 14, color: colors.muted, marginTop: 2 },
   fab: {
     position: 'absolute',
     bottom: 112,
@@ -240,4 +241,4 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: 4 },
   },
   fabText: { color: '#fff', fontSize: 16, fontWeight: '700' },
-});
+}));
