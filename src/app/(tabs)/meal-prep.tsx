@@ -36,6 +36,7 @@ import {
 import { calculatePlan, loadDay, loadProfile, MEALS, mealOf, recentFoodNames, saveDay, foodDayKey, type CalorieProfile, type FoodEntry, type MealId } from '../../lib/nutrition';
 import { RECIPE_LIBRARY } from '../../lib/recipeLibrary';
 import { newId } from '../../lib/reminders';
+import { addRecipe, loadGrocery, saveGrocery, type GroceryList } from '../../lib/grocery';
 
 const PAGE = 3;
 const SEARCH_PAGE = 10;
@@ -72,6 +73,7 @@ export default function MealPrepScreen() {
   const [mode, setMode] = useState<'home' | 'out'>('home');
   const [query, setQuery] = useState('');
   const [searchShown, setSearchShown] = useState(SEARCH_PAGE);
+  const [grocery, setGrocery] = useState<GroceryList | null>(null);
 
   useFocusEffect(
     useCallback(() => {
@@ -81,6 +83,7 @@ export default function MealPrepScreen() {
       loadPrefs().then(setPrefs);
       loadProfile().then(setProfile);
       loadDay(foodDayKey()).then(setFoods);
+      loadGrocery().then(setGrocery);
     }, []),
   );
 
@@ -91,6 +94,7 @@ export default function MealPrepScreen() {
     loadPrefs().then(setPrefs);
     loadProfile().then(setProfile);
     loadDay(foodDayKey()).then(setFoods);
+    loadGrocery().then(setGrocery);
   }, [syncTick]);
 
   const daily = profile ? calculatePlan(profile).dailyCalories : DEFAULT_DAILY;
@@ -185,6 +189,15 @@ export default function MealPrepScreen() {
     setFoods([...current, entry]);
   };
 
+  const toGrocery = async (s: Suggestion) => {
+    // Load first, so an item added on the other device a moment ago isn't lost.
+    const next = addRecipe(await loadGrocery(), s.recipe, s.portion);
+    setGrocery(next);
+    await saveGrocery(next);
+  };
+  const servingsInList = (id: string) => grocery?.recipes.find((r) => r.id === id)?.servings ?? 0;
+  const groceryCount = grocery?.recipes.reduce((n, r) => n + r.servings, 0) ?? 0;
+
   const logOut = async (m: RestaurantMeal) => {
     const day = foodDayKey();
     const current = await loadDay(day);
@@ -245,6 +258,12 @@ export default function MealPrepScreen() {
         />
       ) : (
         <>
+      <Pressable onPress={() => router.push('/grocery')} style={styles.groceryBar} accessibilityRole="button" accessibilityLabel="Open grocery list">
+        <Text style={styles.groceryText}>🛒  Grocery list</Text>
+        <Text style={styles.groceryCount}>
+          {groceryCount ? `${grocery!.recipes.length} recipe${grocery!.recipes.length === 1 ? '' : 's'} · ${groceryCount} serving${groceryCount === 1 ? '' : 's'}` : grocery?.extras.length ? `${grocery.extras.length} item${grocery.extras.length === 1 ? '' : 's'}` : 'Empty'}  ›
+        </Text>
+      </Pressable>
       <View style={styles.searchBox}>
         <Text style={styles.searchIcon}>⌕</Text>
         <TextInput
@@ -284,6 +303,8 @@ export default function MealPrepScreen() {
               usualMeals={s.recipe.meals.includes(meal) ? undefined : s.recipe.meals.map((m) => (m === 'snack' ? 'snack' : nounOf(m))).join(' or ')}
               logged={logged === s.recipe.id}
               onLog={() => logIt(s)}
+              inList={servingsInList(s.recipe.id)}
+              onGrocery={() => toGrocery(s)}
             />
           ))}
           {search.results.length > searchShown ? (
@@ -325,7 +346,7 @@ export default function MealPrepScreen() {
           </Text>
         </View>
       ) : (
-        shown.map((s) => <RecipeCard key={s.recipe.id} s={s} certified={certified} mealLabel={mealLabel} logged={logged === s.recipe.id} onLog={() => logIt(s)} />)
+        shown.map((s) => <RecipeCard key={s.recipe.id} s={s} certified={certified} mealLabel={mealLabel} logged={logged === s.recipe.id} onLog={() => logIt(s)} inList={servingsInList(s.recipe.id)} onGrocery={() => toGrocery(s)} />)
       )}
 
       {order.length > 0 ? (
@@ -346,7 +367,7 @@ export default function MealPrepScreen() {
   );
 }
 
-function RecipeCard({ s, certified, mealLabel, usualMeals, logged, onLog }: { s: Suggestion; certified: string; mealLabel: string; usualMeals?: string; logged: boolean; onLog: () => void }) {
+function RecipeCard({ s, certified, mealLabel, usualMeals, logged, onLog, inList, onGrocery }: { s: Suggestion; certified: string; mealLabel: string; usualMeals?: string; logged: boolean; onLog: () => void; inList: number; onGrocery: () => void }) {
   const [open, setOpen] = useState(false);
   const r = s.recipe;
   return (
@@ -384,6 +405,16 @@ function RecipeCard({ s, certified, mealLabel, usualMeals, logged, onLog }: { s:
         <Pressable onPress={onLog} disabled={logged} style={[styles.darkButton, { flex: 1 }, logged && { opacity: 0.6 }]} accessibilityRole="button" accessibilityLabel={`Log ${r.name} to ${mealLabel}`}>
           <Text style={styles.darkText}>{logged ? 'Logged ✓' : `Log to ${mealLabel}`}</Text>
         </Pressable>
+      </View>
+      <View style={styles.groceryRow}>
+        <Pressable onPress={onGrocery} hitSlop={6} accessibilityRole="button" accessibilityLabel={inList ? `Add another serving of ${r.name} to the grocery list` : `Add ${r.name} to the grocery list`}>
+          <Text style={styles.link}>{inList ? `🛒 In your list · ${inList} serving${inList === 1 ? '' : 's'}  ＋1` : '🛒 Add to grocery list'}</Text>
+        </Pressable>
+        {inList ? (
+          <Pressable onPress={() => router.push('/grocery')} hitSlop={6} accessibilityRole="link">
+            <Text style={styles.link}>View list ›</Text>
+          </Pressable>
+        ) : null}
       </View>
     </View>
   );
@@ -458,6 +489,10 @@ const styles = StyleSheet.create({
   portion: { fontSize: 13, color: colors.muted, marginTop: 2 },
   sub: { fontSize: 13, fontWeight: '700', color: colors.muted, textTransform: 'uppercase', marginBottom: 4 },
   li: { fontSize: 15, color: colors.ink, lineHeight: 22 },
+  groceryRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 12 },
+  groceryBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: colors.card, borderRadius: 14, borderWidth: 1, borderColor: colors.line, paddingHorizontal: 14, paddingVertical: 13, marginBottom: 12 },
+  groceryText: { fontSize: 15, fontWeight: '700', color: colors.ink },
+  groceryCount: { fontSize: 14, fontWeight: '600', color: colors.link },
   cardButtons: { flexDirection: 'row', gap: 10, marginTop: 12 },
   lightButton: { backgroundColor: colors.bg, borderRadius: 12, paddingVertical: 12, alignItems: 'center', borderWidth: 1, borderColor: colors.line },
   lightText: { fontSize: 15, fontWeight: '700', color: colors.ink },
