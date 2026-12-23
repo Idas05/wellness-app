@@ -1,4 +1,5 @@
-import { Stack } from 'expo-router';
+import { Stack, type ErrorBoundaryProps } from 'expo-router';
+import { Pressable, Text, View } from 'react-native';
 import { Fragment, useEffect, useState } from 'react';
 import { StatusBar } from 'expo-status-bar';
 import { AuthSheet } from '../components/AuthSheet';
@@ -44,5 +45,24 @@ export default function RootLayout() {
       </Fragment>
       <SettingsSheet />
     </AppProvider>
+  );
+}
+
+/** Shown if a screen crashes, instead of a blank page. Your data is safe: it lives on the device and in your account. */
+export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
+  return (
+    <View style={{ flex: 1, backgroundColor: colors.bg, alignItems: 'center', justifyContent: 'center', padding: 24 }}>
+      <Text style={{ fontSize: 40 }}>🩹</Text>
+      <Text style={{ fontSize: 22, fontWeight: '800', color: colors.ink, marginTop: 12, textAlign: 'center' }}>Something went wrong</Text>
+      <Text style={{ fontSize: 15, color: colors.muted, marginTop: 8, textAlign: 'center', maxWidth: 360, lineHeight: 21 }}>
+        This screen hit an error. Your data is safe. Try again, and if it keeps happening, restart the app.
+      </Text>
+      <Text style={{ fontSize: 12, color: colors.muted, marginTop: 12, textAlign: 'center', maxWidth: 360 }} numberOfLines={3}>
+        {error.message}
+      </Text>
+      <Pressable onPress={retry} accessibilityRole="button" style={{ marginTop: 20, backgroundColor: colors.accent, paddingVertical: 12, paddingHorizontal: 28, borderRadius: 14 }}>
+        <Text style={{ color: '#fff', fontWeight: '700', fontSize: 16 }}>Try again</Text>
+      </Pressable>
+    </View>
   );
 }

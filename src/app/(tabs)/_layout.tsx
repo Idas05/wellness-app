@@ -17,7 +17,9 @@ const BAR_INSET = 2 + 8; // border + padding, both sides
  */
 function tabWidths(screenWidth: number, count: number) {
   const inner = Math.min(BAR_MAX, screenWidth - BAR_SIDE * 2) - BAR_INSET;
-  const idle = Math.max(30, Math.min(56, Math.floor((inner * 0.52) / Math.max(count - 1, 1))));
+  // Small phones (320 pt wide) need slimmer closed tabs so the open tab's name still fits.
+  const minIdle = inner < 320 ? 26 : 30;
+  const idle = Math.max(minIdle, Math.min(56, Math.floor((inner * 0.52) / Math.max(count - 1, 1))));
   return { idle, active: inner - idle * (count - 1) };
 }
 

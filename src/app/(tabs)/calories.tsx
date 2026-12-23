@@ -27,6 +27,7 @@ import {
 } from '../../lib/nutrition';
 import { macroGoals, roundMacros, sumMacros, type Macros } from '../../lib/macros';
 import { newId } from '../../lib/reminders';
+import { shiftDay } from '../../lib/streaks';
 import { decimalText, digitsText } from '../../lib/numbers';
 import { useApp } from '../../lib/store';
 import { themed } from '../../lib/theme';
@@ -41,6 +42,7 @@ export default function CaloriesScreen() {
   const [foods, setFoods] = useState<FoodEntry[]>([]);
   const [scanMeal, setScanMeal] = useState<MealId | null>(null);
   const [syncError, setSyncError] = useState<string | null>(null);
+  const [yesterday, setYesterday] = useState<FoodEntry[]>([]);
   const { userEmail, syncTick } = useApp();
 
   // Reload on every visit (and after signing in) so foods added on another device show up.
@@ -54,6 +56,7 @@ export default function CaloriesScreen() {
         setFoods(f);
         setSyncError(foodSyncError);
       });
+      loadDay(shiftDay(today, -1)).then(setYesterday).catch(() => setYesterday([]));
     }, [userEmail, syncTick]),
   );
 
@@ -121,6 +124,11 @@ export default function CaloriesScreen() {
           foods={foods.filter((f) => mealOf(f) === m.id)}
           onRemove={(id) => updateFoods(foods.filter((x) => x.id !== id))}
           onScan={() => setScanMeal(m.id)}
+          yesterday={yesterday.filter((f) => mealOf(f) === m.id)}
+          onCopyYesterday={(items) => {
+            const at = new Date().toISOString();
+            updateFoods([...foods, ...items.map(({ synced: _s, ...f }) => ({ ...f, id: newId(), at, meal: m.id }))]);
+          }}
         />
       ))}
 
@@ -233,12 +241,17 @@ function MealSection({
   foods,
   onRemove,
   onScan,
+  yesterday,
+  onCopyYesterday,
 }: {
   meal: (typeof MEALS)[number];
   foods: FoodEntry[];
   onRemove: (id: string) => void;
   onScan: () => void;
+  yesterday: FoodEntry[];
+  onCopyYesterday: (items: FoodEntry[]) => void;
 }) {
+  const yTotal = Math.round(yesterday.reduce((s, f) => s + f.calories, 0));
   const total = foods.reduce((s, f) => s + f.calories, 0);
   const noun = meal.id === 'snack' ? 'snack' : meal.label.toLowerCase();
 
@@ -275,11 +288,27 @@ function MealSection({
           <Text style={styles.lightText}>📷 Scan</Text>
         </Pressable>
       </View>
+      {foods.length === 0 && yesterday.length > 0 ? (
+        <Pressable
+          onPress={() => onCopyYesterday(yesterday)}
+          style={styles.copyRow}
+          accessibilityRole="button"
+          accessibilityLabel={`Copy yesterday's ${noun}: ${yesterday.length} items, ${yTotal} calories`}
+        >
+          <Text style={styles.copyText} numberOfLines={1}>
+            ↺ Same as yesterday: {yesterday.map((f) => f.name.split(' · ')[0]).join(', ')}
+          </Text>
+          <Text style={styles.copyCal}>{yTotal} cal</Text>
+        </Pressable>
+      ) : null}
     </View>
   );
 }
 
 const styles = themed(() => StyleSheet.create({
+  copyRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 10, paddingVertical: 10, paddingHorizontal: 12, borderRadius: 12, borderWidth: 1, borderStyle: 'dashed', borderColor: colors.border },
+  copyText: { flex: 1, fontSize: 13, color: colors.link, fontWeight: '600' },
+  copyCal: { fontSize: 13, color: colors.muted, fontWeight: '600' },
   body: { fontSize: 16, color: colors.ink, lineHeight: 22 },
   problems: { fontSize: 14, color: colors.dangerText, marginTop: 10, textAlign: 'center', lineHeight: 20 },
   muted: { fontSize: 14, color: colors.muted, marginTop: 4 },

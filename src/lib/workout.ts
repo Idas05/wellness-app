@@ -200,6 +200,25 @@ async function loadAll(): Promise<WorkoutLog> {
   return syncedLoad<WorkoutLog>(WORKOUT_LOG_KEY, {}, mergeLogs);
 }
 
+/** Every day's typed sets, for streaks and the weekly summary. */
+export const loadWorkoutLog = loadAll;
+
+/**
+ * Heaviest weight lifted for each exercise on any day before `date`, from typed sets and the
+ * set-in-stone history. Used to show a "New PR" badge when you beat it.
+ */
+export async function loadBests(date: string, history: HistoryEntry[]): Promise<Record<string, number>> {
+  const all = await loadAll();
+  const out: Record<string, number> = {};
+  const add = (name: string, sets: LoggedSet[]) => {
+    const w = topWeight(sets.filter((s) => s.reps.trim() !== ''));
+    if (w > (out[name] ?? 0)) out[name] = w;
+  };
+  for (const [d, day] of Object.entries(all)) if (d < date) for (const [name, sets] of Object.entries(day)) add(name, sets);
+  for (const h of history) if (h.date < date) add(h.exercise, h.sets);
+  return out;
+}
+
 export async function loadWorkoutDay(date: string): Promise<Record<string, LoggedSet[]>> {
   return (await loadAll())[date] ?? {};
 }

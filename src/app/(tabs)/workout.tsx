@@ -2,6 +2,7 @@ import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, Platform, Pressable, StyleSheet, Text, TextInput, View, type TextInputProps } from 'react-native';
 import { card, colors, Screen } from '../../components/Screen';
+import { RestTimer, restSeconds } from '../../components/RestTimer';
 import { useApp } from '../../lib/store';
 import { SyncNotice } from '../../components/SyncNotice';
 import { loadProfile, todayKey, type CalorieProfile } from '../../lib/nutrition';
@@ -13,6 +14,7 @@ import {
   dayTitleFor,
   type Unlocked,
   loadLastTimes,
+  loadBests,
   loadWorkoutDay,
   lockExercise,
   saveWorkoutDay,
@@ -37,6 +39,9 @@ export default function WorkoutScreen() {
   const [history, setHistory] = useState<HistoryEntry[]>([]);
   const [body, setBody] = useState<BodyEntry[]>([]);
   const [unlocked, setUnlocked] = useState<Unlocked[]>([]);
+  const [bests, setBests] = useState<Record<string, number>>({});
+  const [restEnds, setRestEnds] = useState<number | null>(null);
+  const [restTotal, setRestTotal] = useState(0);
 
   // Re-read every visit so changes made in the Cal Counter questions show up here.
   useFocusEffect(
@@ -64,8 +69,15 @@ export default function WorkoutScreen() {
     loadEntries().then(setBody);
   }, [syncTick]);
 
-  const updateSets = (name: string, sets: LoggedSet[]) => {
+  const updateSets = (name: string, sets: LoggedSet[], restAfter?: number) => {
     lastEdit.current = Date.now();
+    // A set just got its reps: start the rest timer.
+    const before = (log[name] ?? []).filter((s) => s.reps.trim() !== '').length;
+    const after = sets.filter((s) => s.reps.trim() !== '').length;
+    if (restAfter && after > before) {
+      setRestTotal(restAfter);
+      setRestEnds(Date.now() + restAfter * 1000);
+    }
     setLog((prev) => {
       const next = { ...prev, [name]: sets };
       saveWorkoutDay(date, next);
@@ -88,6 +100,10 @@ export default function WorkoutScreen() {
       ]);
     }
   };
+  useEffect(() => {
+    loadBests(date, history).then(setBests).catch(() => {});
+  }, [history, date]);
+
   // Typed sets that never got "Set in stone" (today's and the last two weeks'), so they can be saved in one go.
   useEffect(() => {
     let live = true;
@@ -138,7 +154,11 @@ export default function WorkoutScreen() {
   const day = plan.days[selected];
 
   return (
-    <Screen title="Workout" subtitle="Push, pull, legs with cardio after">
+    <Screen
+      title="Workout"
+      subtitle="Push, pull, legs with cardio after"
+      overlay={<RestTimer endsAt={restEnds} total={restTotal} onChange={setRestEnds} />}
+    >
       <SyncNotice />
       <View style={card.box}>
         <Text style={card.heading}>Your plan</Text>
@@ -190,7 +210,8 @@ export default function WorkoutScreen() {
             onToggle={() => setOpen((o) => (o === e.name ? null : e.name))}
             sets={log[e.name]}
             last={lastTimes[e.name]}
-            onChange={(sets) => updateSets(e.name, sets)}
+            onChange={(sets) => updateSets(e.name, sets, restSeconds(plan.rest))}
+            best={bests[e.name]}
             locked={lockedToday.has(e.name)}
             onLock={(sets) => lock(day.title, e.name, sets)}
           />
@@ -326,7 +347,9 @@ function ExerciseRow({
   onChange,
   locked,
   onLock,
+  best,
 }: {
+  best?: number;
   exercise: Exercise;
   first: boolean;
   canLog: boolean;
@@ -338,6 +361,8 @@ function ExerciseRow({
   locked: boolean;
   onLock: (sets: LoggedSet[]) => void;
 }) {
+  // Beat your heaviest weight from any earlier day (with reps done)? That's a personal record.
+  const isPr = (r: LoggedSet) => !!best && r.reps.trim() !== '' && (parseFloat(r.weight) || 0) > best;
   const count = setCount(exercise.sets);
   const rows: LoggedSet[] = sets && sets.length ? sets : Array.from({ length: count }, () => ({ weight: '', reps: '' }));
   const shownRows = locked ? rows.filter(isFilled) : rows;
@@ -370,6 +395,11 @@ function ExerciseRow({
               Last time: {summary(last.sets)} ({shortDate(last.date)})
             </Text>
           ) : null}
+          {rows.some(isPr) ? (
+            <Text style={styles.pr}>
+              🏆 New personal record: {showWText(String(Math.max(...rows.filter(isPr).map((r) => parseFloat(r.weight) || 0))))} {wUnit()} (was {showWText(String(best))} {wUnit()})
+            </Text>
+          ) : null}
         </View>
         <Text style={styles.sets}>{exercise.sets}</Text>
         {locked ? <Text style={styles.chev}>✓</Text> : canLog ? <Text style={styles.chev}>{open ? '▾' : '▸'}</Text> : null}
@@ -384,7 +414,7 @@ function ExerciseRow({
           </View>
           {shownRows.map((r, i) => (
             <View key={i} style={styles.logRow}>
-              <Text style={styles.setNum}>{i + 1}</Text>
+              <Text style={styles.setNum}>{isPr(r) ? '🏆' : i + 1}</Text>
               <WeightInput
                 lbText={r.weight}
                 onChangeLb={(t) => edit(i, 'weight', t)}
@@ -509,4 +539,5 @@ const styles = themed(() => StyleSheet.create({
   cardioUnit: { fontSize: 15, fontWeight: '700', color: colors.muted },
   cardioSetting: { fontSize: 15, fontWeight: '700', color: colors.link, marginTop: 2 },
   cardioWhat: { fontSize: 17, fontWeight: '700', color: colors.ink, marginLeft: 8, flexShrink: 1 },
+  pr: { fontSize: 13, fontWeight: '800', color: '#FBBF24', marginTop: 4 },
 }));
