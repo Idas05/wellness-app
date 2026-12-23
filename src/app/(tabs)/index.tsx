@@ -39,6 +39,7 @@ export default function TodayScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const [water, setWaterState] = useState<Record<string, number>>({});
   const [week, setWeek] = useState<WeekData | null>(null);
+  const [startedShown, setStartedShown] = useState(false);
 
   const load = useCallback(async () => {
     setNow(new Date());
@@ -79,8 +80,9 @@ export default function TodayScreen() {
 
   return (
     <Screen title="Today" subtitle={subtitle} refreshing={refreshing} onRefresh={onRefresh} headerRight={<SettingsButton />}>
-      <SyncNotice />
-      <GetStarted profile={profile} reminders={reminders.length} />
+      {/* Get started already has a "Sign in to sync" step, so skip the second sign-in banner while it shows. */}
+      {startedShown ? null : <SyncNotice />}
+      <GetStarted profile={profile} reminders={reminders.length} onShown={setStartedShown} />
       <StreakRow week={week} />
       <FocusCard
         profile={profile}
@@ -129,13 +131,12 @@ function Tile({ icon, title, to, action, children }: { icon: string; title: stri
 const STARTED_KEY = 'settings.getStartedDone';
 
 /** A short setup list for new users. Hides itself when everything is done or you close it. */
-function GetStarted({ profile, reminders }: { profile: CalorieProfile | null | undefined; reminders: number }) {
+function GetStarted({ profile, reminders, onShown }: { profile: CalorieProfile | null | undefined; reminders: number; onShown: (shown: boolean) => void }) {
   const { userEmail, sleep, setAuthOpen } = useApp();
   const [hidden, setHidden] = useState<boolean | null>(null);
   useEffect(() => {
     AsyncStorage.getItem(STARTED_KEY).then((v) => setHidden(v === '1')).catch(() => setHidden(false));
   }, []);
-  if (hidden !== false || profile === undefined) return null;
   const steps = [
     { done: !!profile?.activity, label: 'Set your calorie goal', hint: 'A few questions in Cal Counter', go: () => router.navigate('/calories') },
     { done: reminders > 0, label: 'Add a reminder', hint: 'Wake up, meals, gym, bedtime', go: () => router.navigate('/reminders') },
@@ -143,7 +144,9 @@ function GetStarted({ profile, reminders }: { profile: CalorieProfile | null | u
     { done: sleep.length > 0, label: 'Connect Apple Watch sleep', hint: 'A free iPhone Shortcut, about 5 minutes', go: () => router.navigate('/sleep') },
   ];
   const done = steps.filter((s) => s.done).length;
-  if (done === steps.length) return null;
+  const visible = hidden === false && profile !== undefined && done < steps.length;
+  useEffect(() => onShown(visible), [visible]);
+  if (!visible) return null;
   const close = () => {
     setHidden(true);
     AsyncStorage.setItem(STARTED_KEY, '1').catch(() => {});
