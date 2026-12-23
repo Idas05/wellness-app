@@ -3,6 +3,19 @@
 Your Apple Watch saves your steps, calories, exercise and heart data in the iPhone **Health** app. A free iPhone
 **Shortcut** reads today's numbers and sends them to the **Fitness Track** tab. You build it once (about 15 minutes).
 
+## Bring in your past history (one time, no Shortcut needed)
+
+The Shortcut below only sends each new day. To bring in everything your watch has already recorded:
+
+1. On your iPhone, open the **Health** app and tap your picture (top right).
+2. Tap **Export All Health Data**, then **Export**. It can take a few minutes.
+3. In the app: tap **Save to Files**, then open **Fitness Track** › **Import your Apple Watch history** › **Choose export.zip**.
+   On the website: AirDrop **export.zip** to your Mac, then use the same button on the website.
+
+It brings in daily steps, active calories, exercise minutes, distance, flights, resting heart rate, HRV and cardio fitness,
+plus your nights of sleep (they show on the **Sleep** tab) and your last 300 workouts. The file is read on your device;
+only daily totals are saved to your account. You can import a newer export any time, nothing gets doubled.
+
 ## 1. One-time database step (on your computer)
 
 1. Open your project on [supabase.com](https://supabase.com) and click **SQL Editor** in the left menu.
