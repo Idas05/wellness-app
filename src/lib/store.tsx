@@ -18,6 +18,7 @@ const KEY_NAMES: [RegExp, string][] = [
   [/recentFoods/, 'recent foods'],
   [/dietPrefs/, 'diet answers'],
   [/body/, 'body progress'],
+  [/habit/, 'looks habits'],
 ];
 
 type AppState_ = {

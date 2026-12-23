@@ -1,243 +1,285 @@
-import { useState } from 'react';
-import { Alert, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
-import { ReminderEditor } from '../../components/ReminderEditor';
-import { CATEGORIES, type CategoryId } from '../../lib/categories';
-import { NOTIFICATION_LIMIT } from '../../lib/notify';
-import { formatDays, formatTime, notificationsNeeded, type Reminder } from '../../lib/reminders';
-import { Screen } from '../../components/Screen';
+import Ionicons from '@expo/vector-icons/Ionicons';
+import { router, useFocusEffect, type Href } from 'expo-router';
+import { useCallback, useState, type ReactNode } from 'react';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { card, colors, Screen } from '../../components/Screen';
+import { SyncNotice } from '../../components/SyncNotice';
+import { getCategory } from '../../lib/categories';
+import { fetchFitnessDays, STEP_GOAL, type FitnessDay } from '../../lib/fitness';
+import { macroGoals, sumMacros } from '../../lib/macros';
+import { calculatePlan, foodDayKey, loadDay, loadProfile, todayKey, type CalorieProfile, type FoodEntry } from '../../lib/nutrition';
+import { formatTime } from '../../lib/reminders';
+import { formatMinutes, scoreColor, scoreLabel, sleepScore } from '../../lib/sleep';
 import { useApp } from '../../lib/store';
+import { buildWorkoutPlan, isFilled, loadHistory, loadWorkoutDay, setCount, type HistoryEntry, type LoggedSet } from '../../lib/workout';
 
-type Filter = CategoryId | 'all';
+function greeting(h: number) {
+  if (h >= 4 && h < 12) return 'Good morning';
+  if (h >= 12 && h < 17) return 'Good afternoon';
+  return 'Good evening';
+}
 
-export default function RemindersScreen() {
-  const { reminders, permission, syncError, upsertReminder, removeReminder, userEmail, setAuthOpen, signOut, askPermission, unsyncedBeforeSignOut } = useApp();
-  const [filter, setFilter] = useState<Filter>('all');
-  const [editing, setEditing] = useState<Reminder | null>(null);
-  const [editorOpen, setEditorOpen] = useState(false);
+/** Your food, workout, sleep and reminders for today at a glance. Tap a card to open its tab. */
+export default function TodayScreen() {
+  const { reminders, refreshSleep, userEmail, syncTick } = useApp();
+  const [profile, setProfile] = useState<CalorieProfile | null | undefined>(undefined);
+  const [foods, setFoods] = useState<FoodEntry[]>([]);
+  const [log, setLog] = useState<Record<string, LoggedSet[]>>({});
+  const [history, setHistory] = useState<HistoryEntry[]>([]);
+  const [fitness, setFitness] = useState<FitnessDay | null>(null);
+  const [now, setNow] = useState(new Date());
+  const [refreshing, setRefreshing] = useState(false);
 
-  const upsert = async (r: Reminder) => {
-    setEditorOpen(false);
-    await upsertReminder(r);
-  };
+  const load = useCallback(async () => {
+    setNow(new Date());
+    await Promise.all([
+      loadProfile().then(setProfile),
+      loadDay(foodDayKey()).then(setFoods),
+      loadWorkoutDay(todayKey()).then(setLog),
+      loadHistory().then(setHistory),
+      fetchFitnessDays(1)
+        .then((d) => setFitness(d[0]?.day === todayKey() ? d[0] : null))
+        .catch(() => setFitness(null)),
+    ]);
+  }, []);
 
-  const remove = (r: Reminder) => {
-    const what = `${formatTime(r.hour, r.minute)}${r.title ? ` · ${r.title}` : ''}`;
-    const go = async () => {
-      setEditorOpen(false);
-      await removeReminder(r);
-    };
-    if (Platform.OS === 'web') {
-      if (window.confirm(`Delete this reminder?\n\n${what}`)) go();
-    } else {
-      Alert.alert('Delete this reminder?', what, [
-        { text: 'Cancel', style: 'cancel' },
-        { text: 'Delete', style: 'destructive', onPress: go },
-      ]);
-    }
-  };
-
-  const confirmSignOut = async () => {
-    const left = await unsyncedBeforeSignOut().catch(() => [] as string[]);
-    const msg = left.length
-      ? `Some changes haven't reached your account yet (${left.join(', ')}), so signing out now would delete them. Check your connection and try again in a minute, or sign out anyway.`
-      : 'Your data stays in your account and comes back when you sign in again. It will be removed from this device.';
-    const action = left.length ? 'Sign out anyway' : 'Sign out';
-    if (Platform.OS === 'web') {
-      if (window.confirm(`Sign out?\n\n${msg}`)) signOut();
-    } else {
-      Alert.alert('Sign out?', msg, [
-        { text: 'Cancel', style: 'cancel' },
-        { text: action, style: 'destructive', onPress: () => signOut() },
-      ]);
-    }
-  };
-  const needed = notificationsNeeded(reminders);
-
-  const toggle = (r: Reminder) => upsert({ ...r, enabled: !r.enabled });
-
-  const visible = reminders
-    .filter((r) => filter === 'all' || r.category === filter)
-    .sort((a, b) => a.hour * 60 + a.minute - (b.hour * 60 + b.minute));
-
-  const groups = CATEGORIES.map((c) => ({ cat: c, items: visible.filter((r) => r.category === c.id) })).filter(
-    (g) => g.items.length > 0,
+  // Reload on every visit and after a change on the other device, so the cards match the other tabs.
+  useFocusEffect(
+    useCallback(() => {
+      load();
+    }, [load, userEmail, syncTick]),
   );
 
+  const onRefresh = async () => {
+    setRefreshing(true);
+    await Promise.all([load(), refreshSleep()]);
+    setRefreshing(false);
+  };
+
+  const subtitle = `${greeting(now.getHours())} · ${now.toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric' })}`;
+
   return (
-    <Screen
-      title="Reminders"
-      subtitle="Your daily routine"
-      overlay={
-        <>
-          <Pressable
-            style={styles.fab}
-            onPress={() => {
-              setEditing(null);
-              setEditorOpen(true);
-            }}
-          >
-            <Text style={styles.fabText}>+ Add reminder</Text>
-          </Pressable>
-          <ReminderEditor
-            visible={editorOpen}
-            initial={editing}
-            defaultCategory={filter === 'all' ? 'wakeup' : filter}
-            onSave={upsert}
-            onDelete={remove}
-            onClose={() => setEditorOpen(false)}
-          />
-        </>
-      }
-    >
-        <View style={styles.account}>
-          <Text style={styles.accountText} numberOfLines={1}>
-            {userEmail ? `Signed in as ${userEmail}` : 'Sign in to sync your phone and the website'}
-          </Text>
-          <Pressable onPress={() => (userEmail ? confirmSignOut() : setAuthOpen(true))}>
-            <Text style={styles.accountLink}>{userEmail ? 'Sign out' : 'Sign in'}</Text>
-          </Pressable>
-        </View>
-        {permission === false && (
-          <View style={styles.banner}>
-            <Text style={styles.bannerText}>
-              Notifications are off.{' '}
-              {Platform.OS === 'web'
-                ? 'Allow notifications for this site in your browser to get reminders.'
-                : 'Turn them on in Settings › Notifications to get reminders.'}
-            </Text>
-          </View>
-        )}
-        {permission === null && (
-          <Pressable onPress={askPermission} style={styles.permButton} accessibilityRole="button">
-            <Text style={styles.permText}>🔔 Turn on notifications for reminders</Text>
-          </Pressable>
-        )}
-        {needed > NOTIFICATION_LIMIT && (
-          <View style={styles.banner}>
-            <Text style={styles.bannerText}>
-              iPhone only allows {NOTIFICATION_LIMIT} scheduled notifications per app, and these reminders need {needed}. Some won't go off. Reminders set
-              for every day count as one, so switch some to "Every day" or turn a few off.
-            </Text>
-          </View>
-        )}
-        {syncError && (
-          <View style={styles.banner}>
-            <Text style={styles.bannerText}>Couldn't sync: {syncError}</Text>
-          </View>
-        )}
-        {Platform.OS === 'web' && permission && (
-          <Text style={styles.hint}>Keep this tab open to get desktop notifications.</Text>
-        )}
-
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filters}>
-          <FilterChip label="All" active={filter === 'all'} onPress={() => setFilter('all')} />
-          {CATEGORIES.map((c) => (
-            <FilterChip
-              key={c.id}
-              label={`${c.emoji} ${c.label}`}
-              color={c.color}
-              active={filter === c.id}
-              onPress={() => setFilter(c.id)}
-            />
-          ))}
-        </ScrollView>
-
-        {groups.length === 0 && (
-          <View style={styles.empty}>
-            <Text style={styles.emptyTitle}>No reminders yet</Text>
-            <Text style={styles.emptyText}>Tap “+ Add reminder” to set one for waking up, hygiene, meals, gym and more.</Text>
-          </View>
-        )}
-
-        {groups.map(({ cat, items }) => (
-          <View key={cat.id} style={{ marginTop: 18 }}>
-            <Text style={styles.groupTitle}>
-              {cat.emoji} {cat.label}
-            </Text>
-            {items.map((r) => (
-              <Pressable
-                key={r.id}
-                onPress={() => {
-                  setEditing(r);
-                  setEditorOpen(true);
-                }}
-                style={[styles.card, { borderLeftColor: cat.color }, !r.enabled && { opacity: 0.5 }]}
-              >
-                <View style={{ flex: 1 }}>
-                  <Text style={styles.cardTime}>{formatTime(r.hour, r.minute)}</Text>
-                  <Text style={styles.cardSub}>
-                    {r.title ? `${r.title} · ` : ''}
-                    {formatDays(r.days)}
-                  </Text>
-                </View>
-                <Switch value={r.enabled} onValueChange={() => toggle(r)} />
-              </Pressable>
-            ))}
-          </View>
-        ))}
-        <View style={{ height: 50 }} />
+    <Screen title="Today" subtitle={subtitle} refreshing={refreshing} onRefresh={onRefresh}>
+      <SyncNotice />
+      <FoodCard profile={profile} foods={foods} />
+      <WorkoutCard profile={profile} log={log} history={history} fitness={fitness} />
+      <SleepCard />
+      <RemindersCard now={now} reminders={reminders} />
     </Screen>
   );
 }
 
-function FilterChip({ label, active, color, onPress }: { label: string; active: boolean; color?: string; onPress: () => void }) {
+function Tile({ icon, title, to, action, children }: { icon: string; title: string; to: Href; action: string; children: ReactNode }) {
   return (
-    <Pressable
-      onPress={onPress}
-      style={[styles.chip, active && { backgroundColor: color ?? '#3B82F6', borderColor: color ?? '#3B82F6' }]}
-    >
-      <Text style={[styles.chipText, active && { color: color ? '#05070D' : '#fff' }]}>{label}</Text>
+    <Pressable onPress={() => router.navigate(to)} style={({ pressed }) => [card.box, pressed && { opacity: 0.8 }]} accessibilityRole="button" accessibilityLabel={`${title}. ${action}`}>
+      <View style={styles.tileHead}>
+        <Text style={[card.heading, { marginBottom: 0 }]}>
+          {icon} {title}
+        </Text>
+        <View style={styles.open}>
+          <Text style={styles.openText}>{action}</Text>
+          <Ionicons name="chevron-forward" size={14} color={colors.link} />
+        </View>
+      </View>
+      {children}
     </Pressable>
   );
 }
 
+function Bar({ value, max, color }: { value: number; max: number; color: string }) {
+  const pct = max > 0 ? Math.min(1, value / max) : 0;
+  return (
+    <View style={styles.track}>
+      <View style={[styles.fill, { width: `${pct * 100}%`, backgroundColor: color }]} />
+    </View>
+  );
+}
+
+function FoodCard({ profile, foods }: { profile: CalorieProfile | null | undefined; foods: FoodEntry[] }) {
+  if (profile === undefined) return null;
+  if (!profile || !profile.activity) {
+    return (
+      <Tile icon="🍽️" title="Food" to="/calories" action="Set up">
+        <Text style={styles.muted}>Answer a few questions in Cal Counter to get your daily calorie goal.</Text>
+      </Tile>
+    );
+  }
+  const plan = calculatePlan(profile);
+  const eaten = Math.round(foods.reduce((s, f) => s + f.calories, 0));
+  const left = plan.dailyCalories - eaten;
+  const protein = Math.round(sumMacros(foods).protein);
+  const proteinGoal = macroGoals(plan, profile).protein;
+  return (
+    <Tile icon="🍽️" title="Food" to="/calories" action="Log food">
+      <View style={styles.bigRow}>
+        <Text style={styles.big}>{eaten.toLocaleString()}</Text>
+        <Text style={styles.bigUnit}> / {plan.dailyCalories.toLocaleString()} cal</Text>
+      </View>
+      <Bar value={eaten} max={plan.dailyCalories} color={left < 0 ? '#F29E6D' : colors.accent} />
+      <Text style={styles.line}>
+        {left >= 0 ? `${left.toLocaleString()} cal left` : `${(-left).toLocaleString()} cal over`} · {protein} of {proteinGoal} g protein
+      </Text>
+      {foods.length === 0 ? <Text style={styles.muted}>Nothing logged yet today.</Text> : null}
+    </Tile>
+  );
+}
+
+function WorkoutCard({
+  profile,
+  log,
+  history,
+  fitness,
+}: {
+  profile: CalorieProfile | null | undefined;
+  log: Record<string, LoggedSet[]>;
+  history: HistoryEntry[];
+  fitness: FitnessDay | null;
+}) {
+  if (profile === undefined) return null;
+  const steps = fitness?.steps;
+  const stepsLine =
+    steps != null ? (
+      <>
+        <Text style={[styles.line, { marginTop: 12 }]}>
+          👟 {steps.toLocaleString()} of {STEP_GOAL.toLocaleString()} steps
+          {fitness?.exercise_min != null ? ` · ${fitness.exercise_min} min exercise` : ''}
+        </Text>
+        <Bar value={steps} max={STEP_GOAL} color="#5BBF7A" />
+      </>
+    ) : null;
+
+  if (!profile || !profile.activity) {
+    return (
+      <Tile icon="🏋️" title="Workout" to="/workout" action="Open">
+        <Text style={styles.muted}>Your plan is built from your Cal Counter answers. Fill those in first.</Text>
+        {stepsLine}
+      </Tile>
+    );
+  }
+  const day = buildWorkoutPlan(profile).days[new Date().getDay()];
+  if (!day.exercises.length) {
+    return (
+      <Tile icon="🏋️" title="Workout" to="/workout" action="Open">
+        <Text style={styles.big}>{day.title} day</Text>
+        <Text style={styles.line}>{day.focus}</Text>
+        {stepsLine}
+      </Tile>
+    );
+  }
+  const today = todayKey();
+  const total = day.exercises.reduce((n, e) => n + setCount(e.sets), 0);
+  const done = day.exercises.reduce((n, e) => n + Math.min(setCount(e.sets), (log[e.name] ?? []).filter(isFilled).length), 0);
+  const saved = day.exercises.filter((e) => history.some((h) => h.date === today && h.exercise === e.name)).length;
+  const next = day.exercises.find((e) => (log[e.name] ?? []).filter(isFilled).length < setCount(e.sets));
+  return (
+    <Tile icon="🏋️" title="Workout" to="/workout" action={done ? 'Keep going' : 'Start'}>
+      <View style={styles.bigRow}>
+        <Text style={styles.big}>{day.title}</Text>
+        <Text style={styles.bigUnit}> · {done} of {total} sets</Text>
+      </View>
+      <Bar value={done} max={total} color="#6EC6E8" />
+      <Text style={styles.line}>
+        {next ? `Next: ${next.name} (${next.sets})` : 'All sets logged. Nice work!'}
+        {saved ? ` · ${saved} set in stone` : ''}
+      </Text>
+      {day.cardio ? <Text style={styles.muted}>Then {day.cardio.minutes} min {day.cardio.what.toLowerCase()}</Text> : null}
+      {stepsLine}
+    </Tile>
+  );
+}
+
+function SleepCard() {
+  const { sleep, userEmail } = useApp();
+  const last = sleep[0];
+  // Only "last night" counts here. Older data would look like today's.
+  const fresh = last && last.night === todayKey() ? last : null;
+  if (!fresh) {
+    return (
+      <Tile icon="🌙" title="Sleep" to="/sleep" action="Open">
+        <Text style={styles.muted}>
+          {!userEmail
+            ? 'Sign in and set up the iPhone Shortcut to see last night’s sleep score.'
+            : last
+              ? 'Last night’s sleep hasn’t come in yet. It arrives when your iPhone Shortcut runs in the morning.'
+              : 'Set up the free iPhone Shortcut in the Sleep tab to see your score every morning.'}
+        </Text>
+      </Tile>
+    );
+  }
+  const score = sleepScore(fresh, sleep);
+  return (
+    <Tile icon="🌙" title="Sleep" to="/sleep" action="Details">
+      <View style={styles.sleepRow}>
+        <View style={[styles.ring, { borderColor: scoreColor(score.total) }]}>
+          <Text style={styles.ringNum}>{score.total}</Text>
+        </View>
+        <View style={{ flex: 1 }}>
+          <Text style={styles.big}>{scoreLabel(score.total)}</Text>
+          <Text style={styles.line}>
+            {formatMinutes(fresh.asleep_min)} asleep · {formatMinutes(fresh.deep_min + fresh.rem_min)} deep + REM
+          </Text>
+        </View>
+      </View>
+    </Tile>
+  );
+}
+
+function RemindersCard({ now, reminders }: { now: Date; reminders: ReturnType<typeof useApp>['reminders'] }) {
+  const weekday = now.getDay() + 1; // reminders use 1 = Sunday
+  const mins = now.getHours() * 60 + now.getMinutes();
+  const todays = reminders
+    .filter((r) => r.enabled && r.days.includes(weekday))
+    .sort((a, b) => a.hour * 60 + a.minute - (b.hour * 60 + b.minute));
+  const upcoming = todays.filter((r) => r.hour * 60 + r.minute >= mins);
+  const past = todays.length - upcoming.length;
+  const shown = upcoming.slice(0, 4);
+  return (
+    <Tile icon="🔔" title="Reminders" to="/reminders" action={reminders.length ? 'Edit' : 'Add'}>
+      {todays.length === 0 ? (
+        <Text style={styles.muted}>{reminders.length ? 'No reminders on for today.' : 'No reminders yet. Add some for waking up, meals, gym and bedtime.'}</Text>
+      ) : shown.length === 0 ? (
+        <Text style={styles.line}>All {todays.length} of today’s reminders are done. See you tomorrow!</Text>
+      ) : (
+        <>
+          {shown.map((r, i) => {
+            const cat = getCategory(r.category);
+            return (
+              <View key={r.id} style={[styles.reminder, { borderLeftColor: cat.color }, i === 0 && styles.reminderNext]}>
+                <Text style={styles.reminderTime}>{formatTime(r.hour, r.minute)}</Text>
+                <Text style={styles.reminderTitle} numberOfLines={1}>
+                  {cat.emoji} {r.title || cat.label}
+                </Text>
+                {i === 0 ? <Text style={styles.nextTag}>Next</Text> : null}
+              </View>
+            );
+          })}
+          <Text style={styles.muted}>
+            {[upcoming.length > shown.length ? `${upcoming.length - shown.length} more later` : '', past ? `${past} earlier today` : ''].filter(Boolean).join(' · ') ||
+              `${todays.length} today`}
+          </Text>
+        </>
+      )}
+    </Tile>
+  );
+}
+
 const styles = StyleSheet.create({
-  account: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    backgroundColor: '#0E1422',
-    borderRadius: 12,
-    padding: 12,
-    marginBottom: 12,
-  },
-  accountText: { flex: 1, color: '#EEF2FF', fontSize: 14 },
-  accountLink: { color: '#60A5FA', fontSize: 14, fontWeight: '700' },
-  permButton: { backgroundColor: '#3B82F6', borderRadius: 12, padding: 12, marginBottom: 12, alignItems: 'center' },
-  permText: { color: '#fff', fontSize: 15, fontWeight: '700' },
-  banner: { backgroundColor: '#2A1418', borderRadius: 12, padding: 12, marginBottom: 12 },
-  bannerText: { color: '#FCA5A5', fontSize: 14 },
-  hint: { color: '#8C98B3', fontSize: 13, marginBottom: 8 },
-  filters: { gap: 8, paddingVertical: 4 },
-  chip: { paddingVertical: 8, paddingHorizontal: 14, borderRadius: 999, borderWidth: 1, borderColor: '#1F2A40', backgroundColor: '#151D30' },
-  chipText: { fontSize: 14, color: '#EEF2FF' },
-  empty: { alignItems: 'center', marginTop: 60, paddingHorizontal: 24 },
-  emptyTitle: { fontSize: 18, fontWeight: '700', color: '#EEF2FF' },
-  emptyText: { fontSize: 15, color: '#8C98B3', textAlign: 'center', marginTop: 6 },
-  groupTitle: { fontSize: 15, fontWeight: '700', color: '#8C98B3', marginBottom: 8 },
-  card: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#0E1422',
-    borderRadius: 14,
-    padding: 14,
-    marginBottom: 8,
-    borderLeftWidth: 5,
-  },
-  cardTime: { fontSize: 22, fontWeight: '700', color: '#EEF2FF' },
-  cardSub: { fontSize: 14, color: '#8C98B3', marginTop: 2 },
-  fab: {
-    position: 'absolute',
-    bottom: 112,
-    alignSelf: 'center',
-    backgroundColor: '#3B82F6',
-    paddingVertical: 16,
-    paddingHorizontal: 28,
-    borderRadius: 999,
-    shadowColor: '#000',
-    shadowOpacity: 0.2,
-    shadowRadius: 10,
-    shadowOffset: { width: 0, height: 4 },
-  },
-  fabText: { color: '#fff', fontSize: 16, fontWeight: '700' },
+  tileHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 },
+  open: { flexDirection: 'row', alignItems: 'center', gap: 2 },
+  openText: { color: colors.link, fontSize: 13, fontWeight: '700' },
+  bigRow: { flexDirection: 'row', alignItems: 'baseline', flexWrap: 'wrap' },
+  big: { fontSize: 24, fontWeight: '800', color: colors.ink },
+  bigUnit: { fontSize: 15, color: colors.muted, fontWeight: '600' },
+  line: { fontSize: 14, color: colors.ink, marginTop: 8 },
+  muted: { fontSize: 14, color: colors.muted, marginTop: 6, lineHeight: 20 },
+  track: { height: 8, borderRadius: 999, backgroundColor: colors.field, overflow: 'hidden', marginTop: 10 },
+  fill: { height: '100%', borderRadius: 999 },
+  sleepRow: { flexDirection: 'row', alignItems: 'center', gap: 14 },
+  ring: { width: 64, height: 64, borderRadius: 32, borderWidth: 5, alignItems: 'center', justifyContent: 'center' },
+  ringNum: { fontSize: 22, fontWeight: '800', color: colors.ink },
+  reminder: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: colors.field, borderRadius: 10, paddingVertical: 10, paddingHorizontal: 12, marginBottom: 6, borderLeftWidth: 4 },
+  reminderNext: { backgroundColor: '#17233D' },
+  reminderTime: { fontSize: 15, fontWeight: '700', color: colors.ink, width: 76 },
+  reminderTitle: { flex: 1, fontSize: 14, color: colors.ink },
+  nextTag: { fontSize: 11, fontWeight: '800', color: colors.accent, textTransform: 'uppercase', letterSpacing: 0.5 },
 });

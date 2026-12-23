@@ -18,10 +18,37 @@ const dayNum = (d: string) => {
   return Date.UTC(y, m - 1, day) / 86_400_000;
 };
 
+const GOAL = '#34D399';
+const TREND = '#FBBF24';
+
 const fmt = (n: number) => (Math.round(n * 10) / 10).toString();
 
+/** The goal is drawn only when it's close: a far-off goal would squash your weigh-ins into a flat line. */
+export function goalFits(points: Point[], goal: number | null | undefined): boolean {
+  if (!goal || !points.length) return false;
+  const values = points.map((p) => p.value);
+  const lo = Math.min(...values);
+  const hi = Math.max(...values);
+  const span = hi - lo || Math.max(1, hi * 0.05);
+  return goal > lo - span * 1.5 && goal < hi + span * 1.5;
+}
+
 /** One measurement over time. Tap a dot (or anywhere near it) to read its value. */
-export function BodyChart({ points, unit, label }: { points: Point[]; unit: string; label: string }) {
+export function BodyChart({
+  points,
+  unit,
+  label,
+  trend,
+  goal,
+}: {
+  points: Point[];
+  unit: string;
+  label: string;
+  /** A fitted line to draw dashed over the points. */
+  trend?: { from: Point; to: Point };
+  /** A target value, drawn as a green line when it's near enough to fit on the chart. */
+  goal?: number | null;
+}) {
   const [width, setWidth] = useState(0);
   const [picked, setPicked] = useState<number | null>(null);
   const sel = picked !== null && picked < points.length ? picked : points.length - 1;
@@ -38,6 +65,11 @@ export function BodyChart({ points, unit, label }: { points: Point[]; unit: stri
   let lo = Math.min(...values);
   let hi = Math.max(...values);
   const span = hi - lo || Math.max(1, hi * 0.05);
+  const showGoal = goalFits(points, goal);
+  if (showGoal) {
+    lo = Math.min(lo, goal!);
+    hi = Math.max(hi, goal!);
+  }
   lo -= span * 0.15;
   hi += span * 0.15;
   const x0 = dayNum(points[0].date);
@@ -92,6 +124,17 @@ export function BodyChart({ points, unit, label }: { points: Point[]; unit: stri
               </SvgText>
             ) : null}
             <Line x1={x(s.date)} x2={x(s.date)} y1={PAD.top} y2={H - PAD.bottom} stroke={colors.muted} strokeWidth={1} strokeDasharray="3 3" />
+            {showGoal ? (
+              <>
+                <Line x1={PAD.left} x2={width - PAD.right} y1={y(goal!)} y2={y(goal!)} stroke={GOAL} strokeWidth={1.5} strokeDasharray="6 4" />
+                <SvgText x={width - PAD.right} y={y(goal!) + (goal! >= (lo + hi) / 2 ? 14 : -6)} fontSize={11} fontWeight="700" fontFamily="system-ui, -apple-system, sans-serif" fill={GOAL} textAnchor="end">
+                  Goal {fmt(goal!)}
+                </SvgText>
+              </>
+            ) : null}
+            {trend ? (
+              <Line x1={x(trend.from.date)} x2={x(trend.to.date)} y1={y(trend.from.value)} y2={y(trend.to.value)} stroke={TREND} strokeWidth={2} strokeDasharray="5 4" strokeLinecap="round" />
+            ) : null}
             <Path d={path} stroke={colors.accent} strokeWidth={2} fill="none" strokeLinejoin="round" strokeLinecap="round" />
             {points.map((p, i) => (
               <Circle
