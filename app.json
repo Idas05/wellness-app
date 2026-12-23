@@ -22,7 +22,13 @@
     "web": {
       "favicon": "./assets/favicon.png",
       "output": "single",
-      "bundler": "metro"
+      "bundler": "metro",
+      "name": "Wellness",
+      "shortName": "Wellness",
+      "description": "Food, workouts, sleep, meal prep, looks and reminders in one place.",
+      "themeColor": "#05070D",
+      "backgroundColor": "#05070D",
+      "lang": "en"
     },
     "scheme": "wellness",
     "plugins": [
@@ -54,6 +60,7 @@
       "eas": {
         "projectId": "45d3e503-4f37-4edd-8b55-7aa9f79f5b13"
       }
-    }
+    },
+    "description": "Food, workouts, sleep, meal prep, looks and reminders in one place."
   }
 }

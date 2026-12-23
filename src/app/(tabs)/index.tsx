@@ -8,11 +8,14 @@ import { SyncNotice } from '../../components/SyncNotice';
 import { getCategory } from '../../lib/categories';
 import { fetchFitnessDays, STEP_GOAL, type FitnessDay } from '../../lib/fitness';
 import { macroGoals, sumMacros } from '../../lib/macros';
-import { calculatePlan, foodDayKey, loadDay, loadProfile, todayKey, type CalorieProfile, type FoodEntry } from '../../lib/nutrition';
+import { allFoods, calculatePlan, foodDayKey, loadDay, loadProfile, todayKey, type CalorieProfile, type FoodEntry } from '../../lib/nutrition';
+import { GLASS_ML, loadWater, setWater, WATER_GOAL } from '../../lib/water';
+import { average, dayStreak, lastWeek } from '../../lib/streaks';
+import { useUnits } from '../../lib/units';
 import { formatTime } from '../../lib/reminders';
 import { formatMinutes, scoreColor, scoreLabel, sleepScore } from '../../lib/sleep';
 import { useApp } from '../../lib/store';
-import { buildWorkoutPlan, isFilled, loadHistory, loadWorkoutDay, setCount, type HistoryEntry, type LoggedSet } from '../../lib/workout';
+import { buildWorkoutPlan, isFilled, loadHistory, loadWorkoutDay, loadWorkoutLog, setCount, type HistoryEntry, type LoggedSet } from '../../lib/workout';
 import { themed } from '../../lib/theme';
 
 function greeting(h: number) {
@@ -31,6 +34,8 @@ export default function TodayScreen() {
   const [fitness, setFitness] = useState<FitnessDay | null>(null);
   const [now, setNow] = useState(new Date());
   const [refreshing, setRefreshing] = useState(false);
+  const [water, setWaterState] = useState<Record<string, number>>({});
+  const [week, setWeek] = useState<WeekData | null>(null);
 
   const load = useCallback(async () => {
     setNow(new Date());
@@ -42,6 +47,11 @@ export default function TodayScreen() {
       fetchFitnessDays(1)
         .then((d) => setFitness(d[0]?.day === todayKey() ? d[0] : null))
         .catch(() => setFitness(null)),
+      loadWater().then(setWaterState),
+      Promise.all([allFoods(), loadWorkoutLog()]).then(([food, lifts]) => {
+        const liftedOn = new Set(Object.entries(lifts).filter(([, d]) => Object.values(d).some((sets) => sets.some(isFilled))).map(([k]) => k));
+        setWeek({ food, liftedOn });
+      }).catch(() => setWeek(null)),
     ]);
   }, []);
 
@@ -63,10 +73,20 @@ export default function TodayScreen() {
   return (
     <Screen title="Today" subtitle={subtitle} refreshing={refreshing} onRefresh={onRefresh} headerRight={<SettingsButton />}>
       <SyncNotice />
+      <StreakRow week={week} />
       <FoodCard profile={profile} foods={foods} />
+      <WaterCard
+        glasses={water[foodDayKey()] ?? 0}
+        onChange={async (n) => {
+          const day = foodDayKey();
+          setWaterState((w) => ({ ...w, [day]: Math.max(0, n) }));
+          await setWater(day, n);
+        }}
+      />
       <WorkoutCard profile={profile} log={log} history={history} fitness={fitness} />
       <SleepCard />
       <RemindersCard now={now} reminders={reminders} />
+      <WeekCard week={week} water={water} profile={profile} />
     </Screen>
   );
 }
@@ -85,6 +105,129 @@ function Tile({ icon, title, to, action, children }: { icon: string; title: stri
       </View>
       {children}
     </Pressable>
+  );
+}
+
+type WeekData = { food: Record<string, FoodEntry[]>; liftedOn: Set<string> };
+
+/** Days in a row with food logged, and days in a row with a workout logged. */
+function StreakRow({ week }: { week: WeekData | null }) {
+  if (!week) return null;
+  const today = foodDayKey();
+  const food = dayStreak((d) => (week.food[d]?.length ?? 0) > 0, today);
+  const lift = dayStreak((d) => week.liftedOn.has(d), todayKey());
+  const weekLifts = lastWeek(todayKey()).filter((d) => week.liftedOn.has(d)).length;
+  return (
+    <View style={styles.streakRow}>
+      <View style={styles.streakChip} accessibilityLabel={`${food} day food logging streak`}>
+        <Text style={styles.streakNum}>🔥 {food}</Text>
+        <Text style={styles.streakLabel}>day{food === 1 ? '' : 's'} logging food</Text>
+      </View>
+      <View style={styles.streakChip} accessibilityLabel={`${weekLifts} workouts in the last 7 days`}>
+        <Text style={styles.streakNum}>💪 {weekLifts}</Text>
+        <Text style={styles.streakLabel}>workout{weekLifts === 1 ? '' : 's'} this week{lift > 1 ? ` · ${lift} in a row` : ''}</Text>
+      </View>
+    </View>
+  );
+}
+
+/** Tap a glass to fill up to it, tap the last full one to empty it. */
+function WaterCard({ glasses, onChange }: { glasses: number; onChange: (n: number) => void }) {
+  const units = useUnits();
+  const amount = units === 'metric' ? `${(glasses * GLASS_ML) / 1000} L` : `${glasses * 8} oz`;
+  // Always 8 glass buttons; extra glasses show in the count above.
+  const shown = WATER_GOAL;
+  return (
+    <View style={card.box}>
+      <View style={styles.tileHead}>
+        <Text style={[card.heading, { marginBottom: 0 }]}>💧 Water</Text>
+        <Text style={styles.openText}>{glasses >= WATER_GOAL ? 'Goal reached' : `${WATER_GOAL - glasses} to go`}</Text>
+      </View>
+      <View style={styles.bigRow}>
+        <Text style={styles.big}>{glasses}</Text>
+        <Text style={styles.bigUnit}> / {WATER_GOAL} glasses · {amount}</Text>
+      </View>
+      <View style={styles.glasses}>
+        {Array.from({ length: shown }, (_, i) => {
+          const full = i < glasses;
+          return (
+            <Pressable
+              key={i}
+              onPress={() => onChange(full && i === Math.min(glasses, WATER_GOAL) - 1 && glasses <= WATER_GOAL ? i : i + 1)}
+              hitSlop={4}
+              accessibilityRole="button"
+              accessibilityLabel={full ? `Glass ${i + 1}, full` : `Fill glass ${i + 1}`}
+              style={[styles.glass, full && styles.glassFull]}
+            >
+              <Ionicons name={full ? 'water' : 'water-outline'} size={18} color={full ? '#fff' : colors.muted} />
+            </Pressable>
+          );
+        })}
+      </View>
+      <View style={styles.waterBtns}>
+        <Pressable onPress={() => onChange(glasses - 1)} disabled={glasses === 0} style={[styles.waterBtn, glasses === 0 && { opacity: 0.4 }]} accessibilityLabel="Remove a glass">
+          <Text style={styles.waterBtnText}>−</Text>
+        </Pressable>
+        <Pressable onPress={() => onChange(glasses + 1)} style={[styles.waterBtn, styles.waterAdd]} accessibilityLabel="Add a glass of water">
+          <Text style={[styles.waterBtnText, { color: '#fff' }]}>+ Glass</Text>
+        </Pressable>
+      </View>
+    </View>
+  );
+}
+
+/** The last 7 days: average calories, workouts, water and sleep. */
+function WeekCard({ week, water, profile }: { week: WeekData | null; water: Record<string, number>; profile: CalorieProfile | null | undefined }) {
+  const { sleep } = useApp();
+  if (!week) return null;
+  const days = lastWeek(foodDayKey());
+  const cals = days.map((d) => Math.round((week.food[d] ?? []).reduce((s, f) => s + f.calories, 0)));
+  const avgCal = average(cals);
+  const goal = profile?.activity ? calculatePlan(profile).dailyCalories : null;
+  const onTarget = goal ? cals.filter((c) => c > 0 && Math.abs(c - goal) <= goal * 0.1).length : 0;
+  const lifts = lastWeek(todayKey()).filter((d) => week.liftedOn.has(d)).length;
+  const avgWater = average(days.map((d) => water[d]));
+  const nights = sleep.filter((n) => days.includes(n.night));
+  const avgSleep = average(nights.map((n) => n.asleep_min));
+  const max = Math.max(goal ?? 0, ...cals, 1);
+  return (
+    <View style={card.box}>
+      <Text style={card.heading}>📈 Last 7 days</Text>
+      <View style={styles.weekBars}>
+        {days.map((d, i) => {
+          const [y, m, dd] = d.split('-').map(Number);
+          const label = new Date(y, m - 1, dd).toLocaleDateString([], { weekday: 'narrow' });
+          const over = goal ? cals[i] > goal * 1.1 : false;
+          return (
+            <View key={d} style={styles.weekCol} accessibilityLabel={`${d}: ${cals[i]} calories`}>
+              <View style={styles.weekTrack}>
+                <View style={[styles.weekFill, { height: `${(cals[i] / max) * 100}%`, backgroundColor: over ? '#F29E6D' : colors.accent }]} />
+                {/* Drawn after the bar so the goal line stays visible on top of it. */}
+                {goal ? <View style={[styles.weekGoal, { bottom: `${(goal / max) * 100}%` }]} /> : null}
+              </View>
+              <Text style={[styles.weekDay, i === 6 && { color: colors.ink, fontWeight: '800' }]}>{label}</Text>
+            </View>
+          );
+        })}
+      </View>
+      {goal ? <Text style={styles.statSub}>Dashed line: your {goal.toLocaleString()} cal goal. Orange: more than 10% over.</Text> : null}
+      <View style={styles.statGrid}>
+        <Stat label="Avg calories" value={avgCal ? avgCal.toLocaleString() : '–'} sub={goal ? `${onTarget} of 7 days on target` : 'Set a goal in Cal Counter'} />
+        <Stat label="Workouts" value={String(lifts)} sub="days with sets logged" />
+        <Stat label="Avg water" value={avgWater ? `${avgWater}` : '–'} sub={`glasses · goal ${WATER_GOAL}`} />
+        <Stat label="Avg sleep" value={avgSleep ? formatMinutes(avgSleep) : '–'} sub={nights.length ? `${nights.length} night${nights.length === 1 ? '' : 's'} tracked` : 'No sleep data yet'} />
+      </View>
+    </View>
+  );
+}
+
+function Stat({ label, value, sub }: { label: string; value: string; sub: string }) {
+  return (
+    <View style={styles.stat}>
+      <Text style={styles.statLabel}>{label}</Text>
+      <Text style={styles.statValue}>{value}</Text>
+      <Text style={styles.statSub}>{sub}</Text>
+    </View>
   );
 }
 
@@ -283,5 +426,27 @@ const styles = themed(() => StyleSheet.create({
   reminderNext: { backgroundColor: colors.highlight },
   reminderTime: { fontSize: 15, fontWeight: '700', color: colors.ink, width: 76 },
   reminderTitle: { flex: 1, fontSize: 14, color: colors.ink },
+  streakRow: { flexDirection: 'row', gap: 10, marginBottom: 14 },
+  streakChip: { flex: 1, backgroundColor: colors.card, borderRadius: 16, borderWidth: 1, borderColor: colors.line, paddingVertical: 12, paddingHorizontal: 14 },
+  streakNum: { fontSize: 22, fontWeight: '800', color: colors.ink },
+  streakLabel: { fontSize: 12, color: colors.muted, marginTop: 2, fontWeight: '600' },
+  glasses: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 12 },
+  glass: { flexGrow: 1, flexBasis: 28, maxWidth: 48, height: 40, borderRadius: 10, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.field, alignItems: 'center', justifyContent: 'center' },
+  glassFull: { backgroundColor: '#38BDF8', borderColor: '#38BDF8' },
+  waterBtns: { flexDirection: 'row', gap: 10, marginTop: 12 },
+  waterBtn: { paddingVertical: 10, paddingHorizontal: 18, borderRadius: 12, backgroundColor: colors.field, alignItems: 'center' },
+  waterAdd: { flex: 1, backgroundColor: colors.accent },
+  waterBtnText: { fontSize: 15, fontWeight: '700', color: colors.ink },
+  weekBars: { flexDirection: 'row', gap: 8, height: 110, marginBottom: 6 },
+  weekCol: { flex: 1, alignItems: 'center' },
+  weekTrack: { flex: 1, width: '100%', maxWidth: 28, borderRadius: 8, backgroundColor: colors.field, justifyContent: 'flex-end', overflow: 'hidden' },
+  weekFill: { width: '100%', borderRadius: 8 },
+  weekGoal: { position: 'absolute', left: -2, right: -2, height: 0, borderTopWidth: 2, borderStyle: 'dashed', borderColor: colors.ink, opacity: 0.55 },
+  weekDay: { fontSize: 11, color: colors.muted, marginTop: 4, fontWeight: '600' },
+  statGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 8 },
+  stat: { flexBasis: '47%', flexGrow: 1, backgroundColor: colors.field, borderRadius: 12, padding: 12 },
+  statLabel: { fontSize: 11, fontWeight: '700', color: colors.muted, textTransform: 'uppercase', letterSpacing: 0.5 },
+  statValue: { fontSize: 22, fontWeight: '800', color: colors.ink, marginTop: 4 },
+  statSub: { fontSize: 12, color: colors.muted, marginTop: 2 },
   nextTag: { fontSize: 11, fontWeight: '800', color: colors.accent, textTransform: 'uppercase', letterSpacing: 0.5 },
 }));

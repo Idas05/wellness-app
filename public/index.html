@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="%LANG_ISO_CODE%">
+  <head>
+    <meta charset="utf-8" />
+    <meta httpEquiv="X-UA-Compatible" content="IE=edge" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no, viewport-fit=cover" />
+    <title>%WEB_TITLE%</title>
+    <!-- Install to the home screen and look like an app there. -->
+    <link rel="manifest" href="/wellness-app/manifest.json" />
+    <link rel="apple-touch-icon" href="/wellness-app/icons/apple-touch-icon.png" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="Wellness" />
+    <meta property="og:title" content="Wellness" />
+    <meta property="og:description" content="Food, workouts, sleep, meal prep, looks and reminders in one place." />
+    <meta property="og:image" content="https://idas05.github.io/wellness-app/icons/icon-512.png" />
+    <!-- The `react-native-web` recommended style reset: https://necolas.github.io/react-native-web/docs/setup/#root-element -->
+    <style id="expo-reset">
+      html,
+      body {
+        height: 100%;
+        background: #05070d;
+      }
+      body {
+        overflow: hidden;
+        margin: 0;
+        -webkit-font-smoothing: antialiased;
+        -moz-osx-font-smoothing: grayscale;
+        font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+      }
+      html.light,
+      html.light body {
+        background: #ffffff;
+      }
+      #root {
+        display: flex;
+        height: 100%;
+        flex: 1;
+      }
+      /* Shown until the app loads, instead of a blank page. */
+      .boot {
+        margin: auto;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 16px;
+        color: #8c98b3;
+        font-size: 14px;
+      }
+      .boot img {
+        width: 72px;
+        height: 72px;
+        border-radius: 18px;
+      }
+      .boot i {
+        width: 28px;
+        height: 28px;
+        border-radius: 50%;
+        border: 3px solid rgba(59, 130, 246, 0.25);
+        border-top-color: #3b82f6;
+        animation: spin 0.8s linear infinite;
+      }
+      @keyframes spin {
+        to {
+          transform: rotate(360deg);
+        }
+      }
+      :focus-visible {
+        outline: 2px solid #60a5fa;
+        outline-offset: 2px;
+      }
+    </style>
+    <script>
+      // Match the saved light or dark mode before the app loads, so the page doesn't flash the wrong color.
+      try {
+        if (localStorage.getItem('settings.theme') === 'light') document.documentElement.classList.add('light');
+      } catch (e) {}
+    </script>
+  </head>
+
+  <body>
+    <noscript>You need to turn on JavaScript to use Wellness.</noscript>
+    <div id="root">
+      <div class="boot" role="status" aria-label="Loading Wellness">
+        <img src="/wellness-app/icons/icon-192.png" alt="" onerror="this.remove()" />
+        <i></i>
+      </div>
+    </div>
+  </body>
+</html>
