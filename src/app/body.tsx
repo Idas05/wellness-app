@@ -196,7 +196,7 @@ export default function BodyProgressScreen() {
 
   return (
     <Screen title="Body progress" subtitle="Weekly weigh-in, measurements and photos">
-      <Pressable onPress={back} style={styles.back} accessibilityRole="link">
+      <Pressable onPress={back} style={styles.back} accessibilityRole="link" hitSlop={12}>
         <Text style={styles.backText}>‹ Back to Workout</Text>
       </Pressable>
       <SyncNotice />

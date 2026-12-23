@@ -56,7 +56,7 @@ export default function AddFoodScreen() {
 
   return (
     <Screen title="Add Food" subtitle={`Adding to ${mealLabel}`}>
-      <Pressable onPress={close} style={styles.back} accessibilityRole="link">
+      <Pressable onPress={close} style={styles.back} accessibilityRole="link" hitSlop={12}>
         <Text style={styles.backText}>‹ Cal Counter</Text>
       </Pressable>
 

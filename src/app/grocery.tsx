@@ -110,7 +110,7 @@ export default function GroceryScreen() {
 
   return (
     <Screen title="Grocery list" subtitle={empty ? 'Built from your Meal Prep recipes' : `${toBuy.length} to buy${inCart.length ? ` · ${inCart.length} in the cart` : ''}`}>
-      <Pressable onPress={back} style={styles.back} accessibilityRole="link">
+      <Pressable onPress={back} style={styles.back} accessibilityRole="link" hitSlop={12}>
         <Text style={styles.backText}>‹ Back to Meal Prep</Text>
       </Pressable>
 
