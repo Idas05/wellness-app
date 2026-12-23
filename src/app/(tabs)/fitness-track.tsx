@@ -5,6 +5,8 @@ import { Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 import { CopyRow } from '../../components/AppleWatchSetup';
 import { HealthImport } from '../../components/HealthImport';
 import { card, colors, Screen } from '../../components/Screen';
+import { ProgressRing } from '../../components/ProgressRing';
+import { TAB_COLORS } from '../../lib/tabs';
 import { EXERCISE_GOAL, fetchFitnessDays, STEP_GOAL, type FitnessDay } from '../../lib/fitness';
 import { todayKey } from '../../lib/nutrition';
 import { loadWatchWorkouts, type WatchWorkout } from '../../lib/healthImport';
@@ -70,7 +72,7 @@ export default function FitnessTrackScreen() {
   const maxMonth = Math.max(1, ...months.map((m) => m.avg));
 
   return (
-    <Screen title="Fitness Track" subtitle="Your activity from Apple Watch" refreshing={refreshing} onRefresh={onRefresh}>
+    <Screen title="Fitness Track" subtitle="Your activity from Apple Watch" glow={TAB_COLORS.fitness} refreshing={refreshing} onRefresh={onRefresh}>
       {error ? (
         <View style={[card.box, styles.banner]}>
           <Text style={styles.bannerText}>{error}</Text>
@@ -80,25 +82,22 @@ export default function FitnessTrackScreen() {
       {latest ? (
         <>
           <View style={card.box}>
-            <Text style={card.heading}>{dayLabel(latest.day, true)}</Text>
-            <Text style={styles.big}>{fmt(latest.steps)}</Text>
-            <Text style={styles.bigUnit}>steps</Text>
-            <Goal label="Steps" value={latest.steps} goal={STEP_GOAL} unit="" color={colors.accent} />
-            <Goal label="Exercise" value={latest.exercise_min} goal={EXERCISE_GOAL} unit=" min" color="#22D3EE" />
-
-            <View style={styles.grid}>
-              <Stat label="Active calories" value={fmt(latest.active_cal)} unit="cal" />
-              <Stat label="Distance" value={fmt(latest.distance_mi, 2)} unit="mi" />
-              <Stat label="Flights climbed" value={fmt(latest.flights)} />
-              <Stat label="Resting heart rate" value={fmt(latest.resting_hr)} unit="bpm" />
-              <Stat label="Heart rate variability" value={fmt(latest.hrv_ms)} unit="ms" />
-              <Stat label="Cardio fitness" value={fmt(latest.vo2max, 1)} unit="VO₂ max" />
+            <Text style={[card.heading, { color: TAB_COLORS.fitness }]}>{dayLabel(latest.day, true)}</Text>
+            <View style={styles.dials}>
+              <Dial label="Steps" value={latest.steps} goal={STEP_GOAL} color="#18E07A" />
+              <Dial label="Exercise min" value={latest.exercise_min} goal={EXERCISE_GOAL} color="#2EA8FF" />
+              <Dial label="Active cal" value={latest.active_cal} goal={MOVE_GOAL} color="#FFB020" />
             </View>
+            <Strip label="Distance" value={fmt(latest.distance_mi, 2)} unit="mi" first />
+            <Strip label="Flights climbed" value={fmt(latest.flights)} />
+            <Strip label="Resting heart rate" value={fmt(latest.resting_hr)} unit="bpm" />
+            <Strip label="Heart rate variability" value={fmt(latest.hrv_ms)} unit="ms" />
+            <Strip label="Cardio fitness" value={fmt(latest.vo2max, 1)} unit="VO₂ max" />
           </View>
 
           {week.length > 1 ? (
             <View style={card.box}>
-              <Text style={card.heading}>Steps, last {week.length} days</Text>
+              <Text style={[card.heading, { color: TAB_COLORS.fitness }]}>Steps, last {week.length} days</Text>
               <View style={styles.chart}>
                 {week.map((d) => {
                   const h = Math.max(4, ((d.steps ?? 0) / maxSteps) * 120);
@@ -106,13 +105,13 @@ export default function FitnessTrackScreen() {
                   return (
                     <View key={d.day} style={styles.barCol}>
                       <Text style={styles.barValue}>{d.steps == null ? '' : d.steps >= 1000 ? `${(d.steps / 1000).toFixed(1)}k` : d.steps}</Text>
-                      <View style={[styles.bar, { height: h, backgroundColor: hit ? colors.accent : colors.border }]} />
+                      <View style={[styles.bar, { height: h, backgroundColor: hit ? TAB_COLORS.fitness : colors.border }]} />
                       <Text style={styles.barLabel}>{d.day === todayKey() ? 'Today' : new Date(`${d.day}T12:00:00`).toLocaleDateString([], { weekday: 'short' })}</Text>
                     </View>
                   );
                 })}
               </View>
-              <Text style={styles.muted}>Bright blue days hit {STEP_GOAL.toLocaleString()} steps.</Text>
+              <Text style={styles.muted}>Green days hit {STEP_GOAL.toLocaleString()} steps.</Text>
             </View>
           ) : null}
 
@@ -123,7 +122,7 @@ export default function FitnessTrackScreen() {
                 <View key={m.month} style={styles.monthRow}>
                   <Text style={styles.monthLabel}>{m.label}</Text>
                   <View style={[styles.track, { flex: 1 }]}>
-                    <View style={[styles.fill, { width: `${(m.avg / maxMonth) * 100}%`, backgroundColor: m.avg >= STEP_GOAL ? colors.accent : colors.link }]} />
+                    <View style={[styles.fill, { width: `${(m.avg / maxMonth) * 100}%`, backgroundColor: m.avg >= STEP_GOAL ? TAB_COLORS.fitness : colors.link }]} />
                   </View>
                   <Text style={styles.monthValue}>{Math.round(m.avg).toLocaleString()}</Text>
                 </View>
@@ -193,30 +192,30 @@ function monthlySteps(days: FitnessDay[]) {
     }));
 }
 
-function Goal({ label, value, goal, unit, color }: { label: string; value: number | null; goal: number; unit: string; color: string }) {
-  const pct = Math.min(1, (value ?? 0) / goal);
+/** Active calories to aim for, like the Move ring on Apple Watch. */
+const MOVE_GOAL = 500;
+
+/** A round dial for one goal, with the number in the middle. */
+function Dial({ label, value, goal, color }: { label: string; value: number | null; goal: number; color: string }) {
+  const n = value ?? null;
   return (
-    <View style={{ marginTop: 12 }}>
-      <View style={styles.goalHead}>
-        <Text style={styles.goalLabel}>{label}</Text>
-        <Text style={styles.goalValue}>
-          {fmt(value)}
-          {unit} / {goal.toLocaleString()}
-          {unit}
+    <View style={styles.dial} accessible accessibilityLabel={`${label}: ${n == null ? 'no data' : `${fmt(n)} of ${goal.toLocaleString()}`}`}>
+      <ProgressRing size={96} stroke={8} progress={(n ?? 0) / goal} color={color}>
+        <Text style={styles.dialValue} numberOfLines={1} adjustsFontSizeToFit>
+          {fmt(n)}
         </Text>
-      </View>
-      <View style={styles.track}>
-        <View style={[styles.fill, { width: `${pct * 100}%`, backgroundColor: color }]} />
-      </View>
+      </ProgressRing>
+      <Text style={styles.dialLabel}>{label}</Text>
     </View>
   );
 }
 
-function Stat({ label, value, unit }: { label: string; value: string; unit?: string }) {
+/** One stat as a full-width row: label on the left, number on the right. */
+function Strip({ label, value, unit, first }: { label: string; value: string; unit?: string; first?: boolean }) {
   return (
-    <View style={styles.stat}>
-      <Text style={styles.statLabel}>{label}</Text>
-      <Text style={styles.statValue}>
+    <View style={[styles.strip, first && { borderTopWidth: 0 }]}>
+      <Text style={styles.stripLabel}>{label}</Text>
+      <Text style={styles.stripValue}>
         {value}
         {unit && value !== '–' ? <Text style={styles.statUnit}> {unit}</Text> : null}
       </Text>
@@ -301,6 +300,13 @@ const styles = themed(() => StyleSheet.create({
   stat: { width: '50%', padding: 4 },
   statLabel: { fontSize: 12, fontWeight: '700', color: colors.muted, textTransform: 'uppercase' },
   statValue: { fontSize: 20, fontWeight: '800', color: colors.ink, marginTop: 2, marginBottom: 10 },
+  dials: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 4, marginBottom: 14 },
+  dial: { flex: 1, alignItems: 'center' },
+  dialValue: { fontSize: 19, fontWeight: '800', color: colors.ink, maxWidth: 74 },
+  dialLabel: { fontSize: 10, fontWeight: '700', color: colors.muted, textTransform: 'uppercase', letterSpacing: 1.2, marginTop: 8, textAlign: 'center' },
+  strip: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 12, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line },
+  stripLabel: { fontSize: 11, fontWeight: '700', color: colors.muted, textTransform: 'uppercase', letterSpacing: 1.2, flexShrink: 1 },
+  stripValue: { fontSize: 18, fontWeight: '800', color: colors.ink },
   statUnit: { fontSize: 13, fontWeight: '600', color: colors.muted },
   chart: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', height: 160, marginBottom: 8 },
   barCol: { flex: 1, alignItems: 'center', justifyContent: 'flex-end' },
