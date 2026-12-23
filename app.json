@@ -26,7 +26,15 @@
     },
     "scheme": "wellness",
     "plugins": [
-      "expo-router",
+      [
+        "expo-router",
+        {
+          "asyncRoutes": {
+            "web": false,
+            "default": false
+          }
+        }
+      ],
       "expo-notifications",
       [
         "expo-camera",

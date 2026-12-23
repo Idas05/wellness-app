@@ -114,7 +114,7 @@ add('ciabatta', 271, 9, 49, 4, 'gluten', 'ciabatta roll')
 add('baguette', 274, 10.8, 52, 2.4, 'gluten', 'baguette')
 add('rice cake', 387, 8, 81, 2.8, '', 'plain rice cakes')
 add('crackers', 430, 9, 68, 14, 'gluten', 'whole-grain crackers')
-add('granola', 471, 10, 64, 20, 'treenut', 'granola')
+add('granola', 471, 10, 64, 20, 'treenut,gluten', 'granola')
 add('bran flakes', 321, 10, 81, 2, 'gluten', 'bran flakes')
 add('flour', 364, 10, 76, 1, 'gluten', 'all-purpose flour')
 add('whole wheat flour', 340, 13, 72, 2.5, 'gluten', 'whole-wheat flour')
@@ -137,7 +137,7 @@ add('lentils', 116, 9, 20, 0.4, '', 'cooked lentils')
 add('red lentils', 358, 24, 63, 2, '', 'red lentils (dry)')
 add('split peas', 341, 24.6, 60, 1.2, '', 'split peas (dry)')
 add('hummus', 166, 7.9, 14.3, 9.6, 'sesame', 'hummus')
-add('falafel', 333, 13.3, 31.8, 17.8, 'sesame', 'baked falafel')
+add('falafel', 333, 13.3, 31.8, 17.8, 'sesame,gluten', 'baked falafel')
 
 # ---- Fruit ----
 add('banana', 89, 1.1, 22.8, 0.3, '', 'banana')
@@ -192,6 +192,8 @@ for k, kc, p, c, f, n in [
     ('cilantro', 23, 2.1, 3.7, 0.5, 'cilantro'), ('basil', 23, 3.2, 2.7, 0.6, 'fresh basil'), ('parsley', 36, 3, 6.3, 0.8, 'parsley'), ('mint', 70, 3.8, 15, 0.9, 'fresh mint'),
 ]:
     add(k, kc, p, c, f, '', n)
+# Kimchi is usually made with fish sauce and salted shrimp; vegetarian kimchi is easy to find, so it's an allergy-only tag.
+I['kimchi']['tags'] = ['a:fish', 'a:shellfish']
 
 # ---- Nuts, seeds, fats ----
 add('olive oil', 884, 0, 0, 100, '', 'olive oil')
@@ -237,7 +239,7 @@ add('fish sauce', 35, 5, 3.6, 0, 'fish', 'fish sauce')
 add('sriracha', 93, 1.9, 19, 0.9, '', 'sriracha')
 add('gochujang', 200, 4, 42, 1.5, 'soy,gluten', 'gochujang')
 add('miso', 199, 12, 26, 6, 'soy', 'white miso paste')
-add('curry paste', 120, 2, 12, 7, 'shellfish', 'Thai curry paste')
+add('curry paste', 120, 2, 12, 7, 'shellfish,a:fish', 'Thai curry paste')
 add('tikka paste', 230, 3, 12, 19, '', 'tikka masala paste')
 add('curry powder', 325, 14, 58, 14, '', 'curry powder')
 add('bbq sauce', 172, 0.8, 41, 0.6, '', 'barbecue sauce')

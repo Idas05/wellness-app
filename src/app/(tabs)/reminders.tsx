@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Alert, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
+import { Alert, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { ReminderEditor } from '../../components/ReminderEditor';
 import { CATEGORIES, type CategoryId } from '../../lib/categories';
 import { NOTIFICATION_LIMIT } from '../../lib/notify';
@@ -7,6 +7,7 @@ import { formatDays, formatTime, notificationsNeeded, type Reminder } from '../.
 import { Screen } from '../../components/Screen';
 import { useApp } from '../../lib/store';
 import { colors, themed } from '../../lib/theme';
+import { AppSwitch } from '../../components/AppSwitch';
 
 type Filter = CategoryId | 'all';
 
@@ -171,7 +172,7 @@ export default function RemindersScreen() {
                     {formatDays(r.days)}
                   </Text>
                 </View>
-                <Switch value={r.enabled} onValueChange={() => toggle(r)} />
+                <AppSwitch value={r.enabled} onValueChange={() => toggle(r)} />
               </Pressable>
             ))}
           </View>

@@ -1,5 +1,6 @@
 import { syncedLoad, syncedSave } from './cloudKv';
 import type { MealId } from './nutrition';
+import { hiddenIn } from './hiddenAllergens';
 import type { LibraryRecipe } from './recipeLibrary';
 
 // ---- Diet and allergy answers ----
@@ -89,13 +90,27 @@ const MAX_PLATE = 1.6;
  * Calories this meal should come to: its share of the goal, plus whatever earlier meals didn't use before
  * their cutoff, less what's already logged for it, and never more than what's left today.
  */
+/**
+ * A meal's share of the day, rounded so the four shares always add up to exactly the daily goal
+ * (rounding each one by itself could make 2,230 into 558 + 669 + 781 + 223 = 2,231).
+ */
+export function mealShare(daily: number, meal: MealId): number {
+  let before = 0;
+  for (const m of MEAL_ORDER) {
+    const upTo = before + MEAL_SHARE[m];
+    if (m === meal) return Math.round(daily * upTo) - Math.round(daily * before);
+    before = upTo;
+  }
+  return 0;
+}
+
 export function mealBudget(daily: number, meal: MealId, loggedByMeal: Record<MealId, number>, eatenToday: number, now = new Date()): Budget {
   const h = hourOf(now);
   const leftToday = daily - eatenToday;
   let carried = 0;
   let carriedFrom: MealId[] = [];
   for (const [i, m] of MEAL_ORDER.entries()) {
-    const share = Math.round(daily * MEAL_SHARE[m]);
+    const share = mealShare(daily, m);
     const logged = loggedByMeal[m] ?? 0;
     const unused = share + carried - logged;
     const cutoff = MEAL_CUTOFF[m];
@@ -138,8 +153,21 @@ export function mealBudget(daily: number, meal: MealId, loggedByMeal: Record<Mea
 
 const LAND_MEAT = ['chicken', 'turkey', 'beef', 'pork', 'lamb'] as const;
 
-export function fitsDiet(r: LibraryRecipe, p: DietPrefs): boolean {
-  const has = (m: string) => (r.meats as readonly string[]).includes(m);
+const detected = new WeakMap<LibraryRecipe, ReturnType<typeof hiddenIn>>();
+
+/** A recipe's labels plus anything its ingredient lines give away, so one missed label can't slip through. */
+function labelsOf(r: LibraryRecipe) {
+  let h = detected.get(r);
+  if (!h) detected.set(r, (h = hiddenIn(r.ingredients)));
+  return {
+    meats: [...new Set<string>([...r.meats, ...h.meats])],
+    contains: [...new Set<string>([...r.contains, ...h.allergens])],
+  };
+}
+
+export function fitsDiet(recipe: LibraryRecipe, p: DietPrefs): boolean {
+  const r = { ...recipe, ...labelsOf(recipe) };
+  const has = (m: string) => r.meats.includes(m);
   const landMeat = LAND_MEAT.some(has);
   for (const d of p.diets) {
     if (d === 'vegetarian' && r.meats.length) return false;
