@@ -82,7 +82,14 @@ export default function TodayScreen() {
       <SyncNotice />
       <GetStarted profile={profile} reminders={reminders.length} />
       <StreakRow week={week} />
-      <FocusCard profile={profile} foods={foods} log={log} glasses={water[foodDayKey()] ?? 0} now={now} />
+      <FocusCard
+        profile={profile}
+        foods={foods}
+        log={log}
+        glasses={water[foodDayKey()] ?? 0}
+        now={now}
+        streak={week ? dayStreak((d) => (week.food[d]?.length ?? 0) > 0, foodDayKey()) : 0}
+      />
       <FoodCard profile={profile} foods={foods} />
       <WaterCard
         glasses={water[foodDayKey()] ?? 0}
@@ -167,7 +174,7 @@ function GetStarted({ profile, reminders }: { profile: CalorieProfile | null | u
 }
 
 /** One or two plain sentences on what matters most right now, like a coach would say it. */
-function FocusCard({ profile, foods, log, glasses, now }: { profile: CalorieProfile | null | undefined; foods: FoodEntry[]; log: Record<string, LoggedSet[]>; glasses: number; now: Date }) {
+function FocusCard({ profile, foods, log, glasses, now, streak }: { profile: CalorieProfile | null | undefined; foods: FoodEntry[]; log: Record<string, LoggedSet[]>; glasses: number; now: Date; streak: number }) {
   const { sleep } = useApp();
   if (profile === undefined) return null;
   const tips: string[] = [];
@@ -193,6 +200,8 @@ function FocusCard({ profile, foods, log, glasses, now }: { profile: CalorieProf
     else if (proteinLeft > 20) tips.push(`${left.toLocaleString()} cal and ${proteinLeft} g protein left: make protein the star of your next meal.`);
     else if (eaten > 0) tips.push(`${left.toLocaleString()} cal left and protein is on track. Nice.`);
   }
+  // Evening with nothing logged: the food streak ends at the end of the day.
+  if (h >= 18 && foods.length === 0 && streak > 1) tips.unshift(`Log something today to keep your ${streak}-day streak going 🔥`);
   if (h >= 13 && glasses < Math.floor((WATER_GOAL * (h - 7)) / 15)) tips.push(`Only ${glasses} glass${glasses === 1 ? '' : 'es'} of water so far, so have one now.`);
   if (!tips.length) return null;
   return (
