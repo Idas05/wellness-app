@@ -3,7 +3,7 @@ import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Image, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
-import { BodyChart } from '../components/BodyChart';
+import { BodyChart, goalFits } from '../components/BodyChart';
 import { card, colors, Screen } from '../components/Screen';
 import { SyncNotice } from '../components/SyncNotice';
 import {
@@ -22,8 +22,9 @@ import {
   type PhotoMeta,
 } from '../lib/body';
 import { decimalText } from '../lib/numbers';
-import { loadProfile, saveProfile, todayKey } from '../lib/nutrition';
+import { loadProfile, saveProfile, todayKey, type CalorieProfile } from '../lib/nutrition';
 import { useApp } from '../lib/store';
+import { MAX_WEEKS, weightTrend, type WeightTrend } from '../lib/weightTrend';
 
 function shortDate(d: string): string {
   const [y, m, day] = d.split('-').map(Number);
@@ -59,6 +60,7 @@ export default function BodyProgressScreen() {
   const [error, setError] = useState<string | null>(null);
   const [viewing, setViewing] = useState<PhotoMeta | null>(null);
   const [planNote, setPlanNote] = useState<string | null>(null);
+  const [profile, setProfile] = useState<CalorieProfile | null>(null);
   const today = todayKey();
   const lastEdit = useRef(0);
 
@@ -75,6 +77,7 @@ export default function BodyProgressScreen() {
       fillDraft(list);
     });
     loadPhotos().then(setPhotos);
+    loadProfile().then(setProfile);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [today]);
 
@@ -120,10 +123,12 @@ export default function BodyProgressScreen() {
     setTimeout(() => setSaved(false), 2500);
     // Today's weigh-in becomes your current weight, so Cal Counter and Workout plan from it.
     if (values.weight !== undefined && next[next.length - 1]?.date === today) {
-      const profile = await loadProfile();
+      const current = await loadProfile();
       const lb = Math.round(values.weight);
-      if (profile && profile.weightLb !== lb) {
-        await saveProfile({ ...profile, weightLb: lb });
+      if (current && current.weightLb !== lb) {
+        const updated = { ...current, weightLb: lb };
+        await saveProfile(updated);
+        setProfile(updated);
         setPlanNote(`Your calorie and workout plan now uses ${lb} lb.`);
       }
     }
@@ -176,6 +181,8 @@ export default function BodyProgressScreen() {
   const info = METRICS.find((m) => m.key === metric)!;
   const change = points.length > 1 ? points[points.length - 1].value - points[0].value : null;
   const since = daysSinceLast(list, today);
+  const goalLb = profile?.goalWeightLb ?? null;
+  const trend = metric === 'weight' ? weightTrend(points, goalLb) : null;
 
   return (
     <Screen title="Body progress" subtitle="Weekly weigh-in, measurements and photos">
@@ -259,11 +266,31 @@ export default function BodyProgressScreen() {
             );
           })}
         </ScrollView>
-        <BodyChart key={metric} points={points} unit={info.unit} label={info.label} />
+        <BodyChart
+          key={metric}
+          points={points}
+          unit={info.unit}
+          label={info.label}
+          trend={trend && trend.status !== 'need-more' ? trend.line : undefined}
+          goal={metric === 'weight' ? goalLb : null}
+        />
         {change !== null ? (
           <Text style={styles.change}>
             {change === 0 ? 'No change' : `${change > 0 ? '+' : '−'}${fmt(Math.abs(change))} ${info.unit}`} since {shortDate(points[0].date)}
           </Text>
+        ) : null}
+        {trend ? (
+          <GoalForecast
+            trend={trend}
+            profile={profile}
+            goalOnChart={goalFits(points, goalLb)}
+            onGoal={async (lb) => {
+              if (!profile) return;
+              const updated = { ...profile, goalWeightLb: lb };
+              await saveProfile(updated);
+              setProfile(updated);
+            }}
+          />
         ) : null}
       </View>
 
@@ -364,6 +391,136 @@ export default function BodyProgressScreen() {
   );
 }
 
+function longDate(d: string): string {
+  const [y, m, day] = d.split('-').map(Number);
+  const date = new Date(y, m - 1, day);
+  const sameYear = y === new Date().getFullYear();
+  return date.toLocaleDateString([], { month: 'long', day: 'numeric', ...(sameYear ? {} : { year: 'numeric' }) });
+}
+
+function weeksText(w: number): string {
+  if (w < 1.5) return 'about a week';
+  if (w < 9) return `about ${Math.round(w)} weeks`;
+  const months = Math.round(w / 4.345);
+  return `about ${months} month${months === 1 ? '' : 's'}`;
+}
+
+/** ", about 6 weeks away", counted from today rather than your last weigh-in. Empty once the date is close or past. */
+function awayFromToday(date: string): string {
+  const [y, m, d] = date.split('-').map(Number);
+  const [ty, tm, td] = todayKey().split('-').map(Number);
+  const weeks = (Date.UTC(y, m - 1, d) - Date.UTC(ty, tm - 1, td)) / (7 * 86_400_000);
+  return weeks >= 0.5 ? `, ${weeksText(weeks)} away` : '';
+}
+
+/** Under the weight chart: your goal, your weekly pace, and when you'll get there at that pace. */
+function GoalForecast({
+  trend,
+  profile,
+  goalOnChart,
+  onGoal,
+}: {
+  trend: WeightTrend;
+  profile: CalorieProfile | null;
+  goalOnChart: boolean;
+  onGoal: (lb: number) => void;
+}) {
+  const [editing, setEditing] = useState(false);
+  const [text, setText] = useState('');
+  const goal = profile?.goalWeightLb;
+  const n = parseFloat(text);
+  const valid = n >= RANGE.lb[0] && n <= RANGE.lb[1];
+
+  let headline: string;
+  let detail: string | null = null;
+  if (trend.status === 'need-more') {
+    headline =
+      trend.weighIns === 0
+        ? 'Log your weight to start your trend.'
+        : 'Keep weighing in. Your trend and goal date show up once you have two weigh-ins at least a week apart.';
+  } else {
+    const pace = Math.abs(trend.perWeek) < 0.1 ? 'Holding steady' : `${trend.perWeek > 0 ? '+' : '−'}${fmt(Math.abs(trend.perWeek))} lb a week`;
+    detail = `Trend: ${pace}, from your weigh-ins since ${shortDate(trend.line.from.date)}.`;
+    if (!goal) headline = 'Set a goal weight to see when you’ll reach it.';
+    else if (trend.status === 'reached') headline = `You’re at your goal of ${fmt(goal)} lb. Nice work!`;
+    else if (trend.status === 'toward' && trend.weeksToGoal! <= MAX_WEEKS)
+      headline = `At this pace you’ll reach ${fmt(goal)} lb around ${longDate(trend.goalDate!)}${awayFromToday(trend.goalDate!)}.`;
+    else if (trend.status === 'toward') headline = `At this pace ${fmt(goal)} lb is more than 2 years away. A slightly bigger change would speed it up.`;
+    else if (trend.status === 'flat') headline = `Your weight is holding steady, so there’s no date for ${fmt(goal)} lb yet.`;
+    else headline = `Your weight is moving away from ${fmt(goal)} lb right now, so there’s no goal date yet.`;
+  }
+
+  return (
+    <View style={styles.forecast}>
+      <View style={styles.forecastTop}>
+        <Text style={styles.forecastLabel}>Goal{goal ? `: ${fmt(goal)} lb` : ''}</Text>
+        {profile && !editing ? (
+          <Pressable
+            onPress={() => {
+              setText(goal ? String(goal) : '');
+              setEditing(true);
+            }}
+            hitSlop={10}
+            accessibilityRole="button"
+          >
+            <Text style={styles.forecastLink}>{goal ? 'Change' : 'Set goal'}</Text>
+          </Pressable>
+        ) : null}
+      </View>
+      {editing ? (
+        <View style={styles.goalRow}>
+          <TextInput
+            value={text}
+            onChangeText={(t) => setText(decimalText(t))}
+            placeholder="Goal weight (lb)"
+            placeholderTextColor="#5B6680"
+            keyboardType="decimal-pad"
+            accessibilityLabel="Goal weight in pounds"
+            autoFocus
+            style={[styles.input, { flex: 1 }]}
+          />
+          <Pressable
+            onPress={() => {
+              if (!valid) return;
+              onGoal(Math.round(n));
+              setEditing(false);
+            }}
+            disabled={!valid}
+            style={[styles.smallBtn, styles.primaryBtn, !valid && { opacity: 0.4 }]}
+            accessibilityRole="button"
+          >
+            <Text style={[styles.smallBtnText, { color: '#fff' }]}>Save</Text>
+          </Pressable>
+          <Pressable onPress={() => setEditing(false)} style={styles.smallBtn} accessibilityRole="button">
+            <Text style={styles.smallBtnText}>Cancel</Text>
+          </Pressable>
+        </View>
+      ) : null}
+      <Text style={styles.forecastHead}>{headline}</Text>
+      {detail ? <Text style={styles.hint}>{detail}</Text> : null}
+      {!profile ? (
+        <Pressable onPress={() => router.navigate('/calories')} accessibilityRole="link" style={{ marginTop: 8 }}>
+          <Text style={styles.forecastLink}>Set your goal weight in Cal Counter ›</Text>
+        </Pressable>
+      ) : editing ? (
+        <Text style={styles.hint}>Your calorie and workout plan will use this goal too.</Text>
+      ) : null}
+      {trend.status !== 'need-more' ? (
+        <View style={styles.legend}>
+          <View style={[styles.swatch, { backgroundColor: '#FBBF24' }]} />
+          <Text style={styles.legendText}>Trend</Text>
+          {goalOnChart ? (
+            <>
+              <View style={[styles.swatch, { backgroundColor: '#34D399', marginLeft: 12 }]} />
+              <Text style={styles.legendText}>Goal</Text>
+            </>
+          ) : null}
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
 /** Loads a photo from storage (or the account) and shows it. */
 function PhotoThumb({ id, style, contain }: { id: string; style: object; contain?: boolean }) {
   const [uri, setUri] = useState<string | null>(null);
@@ -411,6 +568,15 @@ const styles = StyleSheet.create({
   chip: { paddingVertical: 8, paddingHorizontal: 14, borderRadius: 999, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.bg },
   chipOn: { backgroundColor: colors.accent, borderColor: colors.accent },
   chipText: { fontSize: 14, fontWeight: '600', color: colors.ink },
+  forecast: { marginTop: 14, paddingTop: 14, borderTopWidth: 1, borderTopColor: colors.line },
+  forecastTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 },
+  forecastLabel: { fontSize: 13, fontWeight: '700', color: '#34D399', textTransform: 'uppercase', letterSpacing: 0.5 },
+  forecastLink: { fontSize: 14, fontWeight: '700', color: colors.link },
+  forecastHead: { fontSize: 16, fontWeight: '700', color: colors.ink, lineHeight: 22 },
+  goalRow: { flexDirection: 'row', gap: 8, alignItems: 'center', marginBottom: 10 },
+  legend: { flexDirection: 'row', alignItems: 'center', marginTop: 10 },
+  swatch: { width: 14, height: 3, borderRadius: 2, marginRight: 6 },
+  legendText: { fontSize: 12, color: colors.muted, fontWeight: '600' },
   change: { fontSize: 14, color: colors.muted, fontWeight: '600', marginTop: 6 },
   photoBtns: { flexDirection: 'row', gap: 8, alignItems: 'center', flexWrap: 'wrap' },
   smallBtn: { paddingVertical: 10, paddingHorizontal: 14, borderRadius: 10, backgroundColor: colors.field, borderWidth: 1, borderColor: colors.line },
