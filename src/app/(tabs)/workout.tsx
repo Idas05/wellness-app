@@ -2,6 +2,7 @@ import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, Platform, Pressable, StyleSheet, Text, TextInput, View, type TextInputProps } from 'react-native';
 import { card, colors, Screen } from '../../components/Screen';
+import { TAB_COLORS } from '../../lib/tabs';
 import { RestTimer, restSeconds } from '../../components/RestTimer';
 import * as haptics from '../../lib/haptics';
 import { useApp } from '../../lib/store';
@@ -160,6 +161,7 @@ export default function WorkoutScreen() {
     <Screen
       title="Workout"
       subtitle="Push, pull, legs with cardio after"
+      glow={TAB_COLORS.workout}
       overlay={<RestTimer endsAt={restEnds} total={restTotal} onChange={setRestEnds} />}
     >
       <SyncNotice />
@@ -447,13 +449,20 @@ function ExerciseRow({
       {open ? (
         <View style={styles.logBox}>
           <View style={styles.logHead}>
-            <Text style={[styles.logLabel, { width: 44 }]}>Set</Text>
-            <Text style={[styles.logLabel, { flex: 1 }]}>Weight ({wUnit()})</Text>
+            <Text style={[styles.logLabel, { width: 34 }]}>Set</Text>
+            {last ? <Text style={[styles.logLabel, styles.prevCol]}>Previous</Text> : null}
+            <Text style={[styles.logLabel, { flex: 1 }]}>{wUnit()}</Text>
             <Text style={[styles.logLabel, { flex: 1 }]}>Reps</Text>
+            <View style={{ width: 18 }} />
           </View>
           {shownRows.map((r, i) => (
-            <View key={i} style={styles.logRow}>
+            <View key={i} style={[styles.logRow, isFilled(r) && styles.logRowDone]}>
               <Text style={styles.setNum}>{isPr(r) ? '🏆' : i + 1}</Text>
+              {last ? (
+                <Text style={[styles.prevCol, styles.prevText]} numberOfLines={1}>
+                  {last.sets[i] && isFilled(last.sets[i]) ? `${showWText(last.sets[i].weight)}×${last.sets[i].reps}` : '–'}
+                </Text>
+              ) : null}
               <WeightInput
                 lbText={r.weight}
                 onChangeLb={(t) => edit(i, 'weight', t)}
@@ -474,6 +483,7 @@ function ExerciseRow({
                 accessibilityLabel={`Set ${i + 1} reps`}
                 style={[styles.logInput, locked && styles.logInputLocked]}
               />
+              <Text style={styles.check} accessibilityLabel={isFilled(r) ? 'Done' : undefined}>{isFilled(r) ? '✓' : ''}</Text>
             </View>
           ))}
           {locked ? (
@@ -551,7 +561,11 @@ const styles = themed(() => StyleSheet.create({
   logHead: { flexDirection: 'row', gap: 8, marginBottom: 6 },
   logLabel: { fontSize: 12, fontWeight: '700', color: colors.muted, textTransform: 'uppercase' },
   logRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 8 },
-  setNum: { width: 44, fontSize: 16, fontWeight: '700', color: colors.ink },
+  logRowDone: { backgroundColor: 'rgba(24,195,126,0.08)', borderRadius: 10 },
+  prevCol: { width: 64 },
+  prevText: { fontSize: 13, color: colors.muted, fontWeight: '600' },
+  check: { width: 18, fontSize: 16, fontWeight: '800', color: '#18C37E', textAlign: 'center' },
+  setNum: { width: 34, paddingLeft: 4, fontSize: 16, fontWeight: '700', color: colors.ink },
   logInput: {
     flex: 1,
     minWidth: 0,
@@ -569,7 +583,7 @@ const styles = themed(() => StyleSheet.create({
   formBtn: { borderColor: colors.link },
   doneBtn: { backgroundColor: colors.accent, borderColor: colors.accent, marginLeft: 'auto' },
   smallBtnText: { fontSize: 14, fontWeight: '700', color: colors.ink },
-  exName: { fontSize: 16, fontWeight: '600', color: colors.ink },
+  exName: { fontSize: 16, fontWeight: '700', color: colors.link },
   note: { fontSize: 13, color: colors.muted, marginTop: 2 },
   sets: { fontSize: 15, fontWeight: '700', color: colors.ink },
   cardio: { backgroundColor: colors.highlight },

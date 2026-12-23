@@ -2,6 +2,8 @@ import { useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { AppleWatchSetup } from '../../components/AppleWatchSetup';
+import { ProgressRing } from '../../components/ProgressRing';
+import { TAB_COLORS } from '../../lib/tabs';
 import { card, colors, Screen } from '../../components/Screen';
 import { formatClock, formatMinutes, scoreColor, scoreLabel, sleepScore, type SleepNight } from '../../lib/sleep';
 import { useApp } from '../../lib/store';
@@ -51,7 +53,7 @@ export default function SleepScreen() {
   const stageTotal = last ? STAGES.reduce((s, st) => s + last[st.key], 0) : 0;
 
   return (
-    <Screen title="Sleep" subtitle="Your sleep score from Apple Watch" refreshing={refreshing} onRefresh={onRefresh}>
+    <Screen title="Sleep" subtitle="Your sleep score from Apple Watch" glow={TAB_COLORS.sleep} refreshing={refreshing} onRefresh={onRefresh}>
       {sleepError && (
         <View style={styles.banner}>
           <Text style={styles.bannerText}>Couldn't load sleep: {sleepError}</Text>
@@ -69,11 +71,13 @@ export default function SleepScreen() {
         </View>
       ) : (
         <>
-          <View style={[card.box, { alignItems: 'center' }]}>
-            <Text style={card.heading}>🌙 Sleep score · {nightLabel(last)}</Text>
-            <View style={[styles.ring, { borderColor: scoreColor(score.total) }]}>
-              <Text style={styles.score}>{score.total}</Text>
-              <Text style={styles.scoreLabel}>{scoreLabel(score.total)}</Text>
+          <View style={styles.hero}>
+            <Text style={[card.heading, { color: TAB_COLORS.sleep }]}>🌙 Sleep score · {nightLabel(last)}</Text>
+            <View accessible accessibilityLabel={`Sleep score ${score.total}, ${scoreLabel(score.total)}`}>
+              <ProgressRing size={184} stroke={14} progress={score.total / 100} color={scoreColor(score.total)}>
+                <Text style={styles.score}>{score.total}</Text>
+                <Text style={styles.scoreLabel}>{scoreLabel(score.total)}</Text>
+              </ProgressRing>
             </View>
             <View style={styles.parts}>
               <Part label="Duration" value={score.duration} max={50} />
@@ -162,8 +166,8 @@ const styles = themed(() => StyleSheet.create({
   muted: { fontSize: 14, color: colors.muted, marginTop: 2 },
   button: { marginTop: 14, backgroundColor: colors.accent, borderRadius: 14, padding: 14, alignItems: 'center' },
   buttonText: { color: '#fff', fontSize: 16, fontWeight: '700' },
-  ring: { width: 150, height: 150, borderRadius: 75, borderWidth: 12, alignItems: 'center', justifyContent: 'center', marginVertical: 8 },
-  score: { fontSize: 44, fontWeight: '800', color: colors.ink },
+  hero: { alignItems: 'center', marginBottom: 18, marginTop: 4 },
+  score: { fontSize: 50, fontWeight: '800', color: colors.ink },
   scoreLabel: { fontSize: 14, fontWeight: '600', color: colors.muted },
   parts: { flexDirection: 'row', marginTop: 14, alignSelf: 'stretch' },
   part: { flex: 1, alignItems: 'center' },

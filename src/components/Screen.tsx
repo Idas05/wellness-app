@@ -3,6 +3,7 @@ import { useFocusEffect } from 'expo-router';
 import { KeyboardAvoidingView, Platform, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { colors, themed } from '../lib/theme';
+import { Glow } from './Glow';
 
 type Props = {
   title: string;
@@ -16,10 +17,12 @@ type Props = {
   pinned?: ReactNode;
   /** Shown to the right of the title, e.g. a settings button. */
   headerRight?: ReactNode;
+  /** The tab's own color, shown as a soft glow at the top of the page. */
+  glow?: string;
 };
 
 /** A tab page: safe-area top, big title, scrolls, and leaves room for the tab bar. */
-export function Screen({ title, subtitle, children, refreshing, onRefresh, overlay, pinned, headerRight }: Props) {
+export function Screen({ title, subtitle, children, refreshing, onRefresh, overlay, pinned, headerRight, glow }: Props) {
   // On the website, name the browser tab after the page ("Workout · Wellness").
   useFocusEffect(
     useCallback(() => {
@@ -28,6 +31,7 @@ export function Screen({ title, subtitle, children, refreshing, onRefresh, overl
   );
   return (
     <SafeAreaView edges={['top']} style={styles.safe}>
+      {glow ? <Glow color={glow} /> : null}
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         {pinned ? (
           <View style={styles.pinned}>

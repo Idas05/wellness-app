@@ -7,6 +7,8 @@ import * as Clipboard from 'expo-clipboard';
 import { card, colors, Screen } from '../../components/Screen';
 import { SettingsButton } from '../../components/SettingsSheet';
 import { SyncNotice } from '../../components/SyncNotice';
+import { ProgressRing } from '../../components/ProgressRing';
+import { TAB_COLORS } from '../../lib/tabs';
 import { getCategory } from '../../lib/categories';
 import { fetchFitnessDays, STEP_GOAL, type FitnessDay } from '../../lib/fitness';
 import { macroGoals, sumMacros } from '../../lib/macros';
@@ -79,7 +81,8 @@ export default function TodayScreen() {
   const subtitle = `${greeting(now.getHours())} · ${now.toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric' })}`;
 
   return (
-    <Screen title="Today" subtitle={subtitle} refreshing={refreshing} onRefresh={onRefresh} headerRight={<SettingsButton />}>
+    <Screen title="Today" subtitle={subtitle} refreshing={refreshing} onRefresh={onRefresh} headerRight={<SettingsButton />} glow={TAB_COLORS.today}>
+      <RingsRow profile={profile} foods={foods} fitness={fitness} />
       {/* Get started already has a "Sign in to sync" step, so skip the second sign-in banner while it shows. */}
       {startedShown ? null : <SyncNotice />}
       <GetStarted profile={profile} reminders={reminders.length} onShown={setStartedShown} />
@@ -125,6 +128,34 @@ function Tile({ icon, title, to, action, children }: { icon: string; title: stri
       </View>
       {children}
     </Pressable>
+  );
+}
+
+/** Three rings at the top: food eaten of the goal, steps of the goal, and last night's sleep score. Each opens its tab. */
+function RingsRow({ profile, foods, fitness }: { profile: CalorieProfile | null | undefined; foods: FoodEntry[]; fitness: FitnessDay | null }) {
+  const { sleep } = useApp();
+  const plan = profile && profile.activity ? calculatePlan(profile) : null;
+  const eaten = Math.round(foods.reduce((s, f) => s + f.calories, 0));
+  const foodPct = plan && plan.dailyCalories > 0 ? eaten / plan.dailyCalories : 0;
+  const steps = fitness?.steps ?? null;
+  const last = sleep[0] && sleep[0].night === todayKey() ? sleep[0] : null;
+  const score = last ? sleepScore(last, sleep).total : null;
+  const rings = [
+    { key: 'food', label: 'Food', to: '/calories' as Href, color: '#8FA2FF', progress: foodPct, value: plan ? `${Math.round(foodPct * 100)}%` : '–', a11y: plan ? `${eaten} of ${plan.dailyCalories} calories` : 'not set up' },
+    { key: 'steps', label: 'Steps', to: '/fitness-track' as Href, color: '#7FE3C0', progress: (steps ?? 0) / STEP_GOAL, value: steps == null ? '–' : steps >= 1000 ? `${(steps / 1000).toFixed(1)}k` : String(steps), a11y: steps == null ? 'no data yet' : `${steps} of ${STEP_GOAL}` },
+    { key: 'sleep', label: 'Sleep', to: '/sleep' as Href, color: '#C9A8FF', progress: (score ?? 0) / 100, value: score == null ? '–' : String(score), a11y: score == null ? 'no score yet' : `score ${score}` },
+  ];
+  return (
+    <View style={styles.rings}>
+      {rings.map((r) => (
+        <Pressable key={r.key} onPress={() => router.navigate(r.to)} style={({ pressed }) => [styles.ringItem, pressed && { opacity: 0.7 }]} accessibilityRole="button" accessibilityLabel={`${r.label}: ${r.a11y}`}>
+          <ProgressRing size={92} stroke={9} progress={r.progress} color={r.color}>
+            <Text style={styles.ringValue}>{r.value}</Text>
+          </ProgressRing>
+          <Text style={styles.ringLabel}>{r.label}</Text>
+        </Pressable>
+      ))}
+    </View>
   );
 }
 
@@ -543,6 +574,10 @@ function RemindersCard({ now, reminders }: { now: Date; reminders: ReturnType<ty
 }
 
 const styles = themed(() => StyleSheet.create({
+  rings: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 16, marginTop: 2 },
+  ringItem: { alignItems: 'center', flex: 1 },
+  ringValue: { fontSize: 20, fontWeight: '800', color: colors.ink },
+  ringLabel: { fontSize: 13, color: colors.muted, marginTop: 6, fontWeight: '600' },
   tileHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 },
   open: { flexDirection: 'row', alignItems: 'center', gap: 2 },
   openText: { color: colors.link, fontSize: 13, fontWeight: '700' },

@@ -1,3 +1,4 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useRef, useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
@@ -6,6 +7,8 @@ import { ProfileForm } from '../../components/ProfileForm';
 import { SyncNotice } from '../../components/SyncNotice';
 import { UndoBar } from '../../components/UndoBar';
 import { MACRO_COLORS, MACRO_LABELS } from '../../components/MacroLine';
+import { ProgressRing } from '../../components/ProgressRing';
+import { TAB_COLORS } from '../../lib/tabs';
 import { card, colors, Screen } from '../../components/Screen';
 import {
   ACTIVITY_LEVELS,
@@ -113,7 +116,7 @@ export default function CaloriesScreen() {
   };
 
   return (
-    <Screen title="Cal Counter" subtitle={new Date().getHours() < FOOD_DAY_START ? `Today · late-night food counts until ${FOOD_DAY_START} AM` : 'Today'} pinned={<CalorieBar eaten={eaten} goal={plan.dailyCalories} macros={macrosEaten} macroGoal={macroGoal} />}
+    <Screen title="Cal Counter" subtitle={new Date().getHours() < FOOD_DAY_START ? `Today · late-night food counts until ${FOOD_DAY_START} AM` : 'Today'} glow={TAB_COLORS.calories} pinned={<CalorieBar eaten={eaten} goal={plan.dailyCalories} macros={macrosEaten} macroGoal={macroGoal} />}
       overlay={
         <UndoBar
           message={removed ? `Removed ${removed.entry.name.split(' · ')[0]}` : null}
@@ -220,24 +223,20 @@ function CalorieBar({ eaten, goal, macros, macroGoal }: { eaten: number; goal: n
   const left = goal - eaten;
   return (
     <View style={[card.box, styles.barCard]}>
-      <View style={styles.barTop}>
-        <Text style={styles.barBig}>
-          {eaten.toLocaleString()}
-          <Text style={styles.barOf}> / {goal.toLocaleString()} cal</Text>
-        </Text>
-        <Text style={[styles.barLeft, over && { color: '#F87171' }]}>
-          {over ? `${(-left).toLocaleString()} over` : `${left.toLocaleString()} left`}
-        </Text>
+      <View accessible accessibilityRole="progressbar" accessibilityLabel={over ? `${(-left).toLocaleString()} calories over` : `${left.toLocaleString()} calories left`} accessibilityValue={{ min: 0, max: goal, now: eaten }}>
+        <ProgressRing size={100} stroke={11} progress={pct} color={over ? '#F29E6D' : colors.accent}>
+          <Text style={[styles.ringBig, over && { color: '#F29E6D' }]}>{Math.abs(left).toLocaleString()}</Text>
+          <Text style={styles.ringSmall}>{over ? 'cal over' : 'cal left'}</Text>
+        </ProgressRing>
       </View>
-      <View style={styles.track} accessibilityRole="progressbar" accessibilityValue={{ min: 0, max: goal, now: eaten }}>
-        <View
-          style={[styles.fill, { width: `${Math.min(pct, 1) * 100}%`, backgroundColor: over ? '#F29E6D' : colors.accent }]}
-        />
-      </View>
-      <View style={styles.macroRow}>
-        {(['protein', 'carbs', 'fat'] as const).map((k) => (
-          <MacroBar key={k} label={MACRO_LABELS[k]} color={MACRO_COLORS[k]} eaten={macros[k]} goal={macroGoal[k]} />
-        ))}
+      <View style={{ flex: 1, minWidth: 0 }}>
+        <Text style={styles.barBig}>{eaten.toLocaleString()}</Text>
+        <Text style={styles.barOf}>of {goal.toLocaleString()} eaten</Text>
+        <View style={styles.macroCol}>
+          {(['protein', 'carbs', 'fat'] as const).map((k) => (
+            <MacroBar key={k} label={MACRO_LABELS[k]} color={MACRO_COLORS[k]} eaten={macros[k]} goal={macroGoal[k]} />
+          ))}
+        </View>
       </View>
     </View>
   );
@@ -248,11 +247,14 @@ function MacroBar({ label, color, eaten, goal }: { label: string; color: string;
   const pct = goal > 0 ? Math.min(eaten / goal, 1) : 0;
   return (
     <View style={styles.macro} accessibilityLabel={`${label}: ${Math.round(eaten)} of ${goal} grams`}>
-      <Text style={styles.macroLabel}>{label}</Text>
-      <Text style={styles.macroNum}>
-        {Math.round(eaten)}
-        <Text style={styles.macroOf}> / {goal} g</Text>
-      </Text>
+      <View style={styles.macroTop}>
+        <View style={[styles.macroDot, { backgroundColor: color }]} />
+        <Text style={styles.macroLabel} numberOfLines={1}>{label}</Text>
+        <Text style={styles.macroNum}>
+          {Math.round(eaten)}
+          <Text style={styles.macroOf}> / {goal} g</Text>
+        </Text>
+      </View>
       <View style={styles.macroTrack}>
         <View style={[styles.macroFill, { width: `${pct * 100}%`, backgroundColor: color }]} />
       </View>
@@ -282,8 +284,16 @@ function MealSection({
   return (
     <View style={card.box}>
       <View style={styles.mealHead}>
-        <Text style={styles.mealTitle}>{meal.label}</Text>
-        <Text style={styles.mealTotal}>{total > 0 ? `${total.toLocaleString()} cal` : ''}</Text>
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <Text style={styles.mealTitle}>{meal.label}</Text>
+          <Text style={styles.mealTotal}>{total > 0 ? `${total.toLocaleString()} cal` : 'Nothing yet'}</Text>
+        </View>
+        <Pressable onPress={onScan} style={({ pressed }) => [styles.circle, styles.circleSoft, pressed && { opacity: 0.7 }]} accessibilityRole="button" accessibilityLabel={`Scan a barcode for ${noun}`} hitSlop={6}>
+          <Ionicons name="barcode-outline" size={18} color={colors.link} />
+        </Pressable>
+        <Pressable onPress={() => router.push({ pathname: '/add-food', params: { meal: meal.id } })} style={({ pressed }) => [styles.circle, pressed && { opacity: 0.7 }]} accessibilityRole="button" accessibilityLabel={`Add ${noun}`} hitSlop={6}>
+          <Ionicons name="add" size={22} color="#fff" />
+        </Pressable>
       </View>
 
       {foods.map((f) => (
@@ -304,14 +314,6 @@ function MealSection({
         </View>
       ))}
 
-      <View style={[styles.addRow, { marginTop: foods.length ? 12 : 4 }]}>
-        <Pressable onPress={() => router.push({ pathname: '/add-food', params: { meal: meal.id } })} style={[styles.lightButton, { flex: 1 }]} accessibilityRole="button">
-          <Text style={styles.lightText}>+ Add {noun}</Text>
-        </Pressable>
-        <Pressable onPress={onScan} style={styles.lightButton} accessibilityLabel={`Scan a barcode for ${noun}`}>
-          <Text style={styles.lightText}>📷 Scan</Text>
-        </Pressable>
-      </View>
       {foods.length === 0 && yesterday.length > 0 ? (
         <Pressable
           onPress={() => onCopyYesterday(yesterday)}
@@ -367,7 +369,7 @@ const styles = themed(() => StyleSheet.create({
   button: { marginTop: 12, backgroundColor: colors.accent, borderRadius: 14, padding: 14, alignItems: 'center' },
   mealHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   mealTitle: { fontSize: 18, fontWeight: '700', color: colors.ink },
-  mealTotal: { fontSize: 15, fontWeight: '700', color: colors.muted },
+  mealTotal: { fontSize: 13, fontWeight: '600', color: colors.muted, marginTop: 2 },
   lightButton: {
     backgroundColor: colors.bg,
     borderWidth: 1,
@@ -383,19 +385,25 @@ const styles = themed(() => StyleSheet.create({
   scanText: { color: '#fff', fontSize: 17, fontWeight: '700' },
   or: { textAlign: 'center', color: colors.muted, fontSize: 13, marginVertical: 10 },
   buttonText: { color: '#fff', fontSize: 16, fontWeight: '700' },
-  barCard: { marginBottom: 6, shadowColor: '#000', shadowOpacity: 0.3, shadowRadius: 8, shadowOffset: { width: 0, height: 2 }, elevation: 2 },
+  ringBig: { fontSize: 22, fontWeight: '800', color: colors.ink },
+  ringSmall: { fontSize: 11, fontWeight: '600', color: colors.muted },
+  macroCol: { gap: 7, marginTop: 8 },
+  macroTop: { flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 4 },
+  macroDot: { width: 8, height: 8, borderRadius: 4 },
+  circle: { width: 36, height: 36, borderRadius: 18, backgroundColor: colors.accent, alignItems: 'center', justifyContent: 'center', marginLeft: 8 },
+  circleSoft: { backgroundColor: colors.field, borderWidth: 1, borderColor: colors.line },
+  barCard: { flexDirection: 'row', alignItems: 'center', gap: 16, marginBottom: 6, shadowColor: '#000', shadowOpacity: 0.3, shadowRadius: 8, shadowOffset: { width: 0, height: 2 }, elevation: 2 },
   barTop: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', marginBottom: 10 },
-  barBig: { fontSize: 26, fontWeight: '800', color: colors.ink },
-  barOf: { fontSize: 15, fontWeight: '600', color: colors.muted },
+  barBig: { fontSize: 24, fontWeight: '800', color: colors.ink },
+  barOf: { fontSize: 13, fontWeight: '600', color: colors.muted },
   barLeft: { fontSize: 15, fontWeight: '700', color: '#34D399' },
   track: { height: 16, borderRadius: 8, backgroundColor: colors.line, overflow: 'hidden' },
   fill: { height: '100%', borderRadius: 8 },
-  macroRow: { flexDirection: 'row', gap: 12, marginTop: 14 },
-  macro: { flex: 1, minWidth: 0 },
-  macroLabel: { fontSize: 11, fontWeight: '700', color: colors.muted, textTransform: 'uppercase', letterSpacing: 0.5 },
-  macroNum: { fontSize: 15, fontWeight: '800', color: colors.ink, marginTop: 2, marginBottom: 6 },
+  macro: { minWidth: 0 },
+  macroLabel: { flex: 1, fontSize: 12, fontWeight: '600', color: colors.muted },
+  macroNum: { fontSize: 13, fontWeight: '800', color: colors.ink },
   macroOf: { fontSize: 12, fontWeight: '600', color: colors.muted },
-  macroTrack: { height: 6, borderRadius: 3, backgroundColor: colors.line, overflow: 'hidden' },
+  macroTrack: { height: 4, borderRadius: 3, backgroundColor: colors.line, overflow: 'hidden' },
   macroFill: { height: '100%', borderRadius: 3 },
   foodRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: colors.line },
   foodName: { fontSize: 16, fontWeight: '600', color: colors.ink },
