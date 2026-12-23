@@ -18,7 +18,7 @@ import * as haptics from '../../lib/haptics';
 import { formatTime } from '../../lib/reminders';
 import { formatMinutes, scoreColor, scoreLabel, sleepScore } from '../../lib/sleep';
 import { useApp } from '../../lib/store';
-import { buildWorkoutPlan, isFilled, loadHistory, loadWorkoutDay, loadWorkoutLog, setCount, type HistoryEntry, type LoggedSet } from '../../lib/workout';
+import { buildWorkoutPlan, isFilled, loadHistory, loadWorkoutLog, setCount, type HistoryEntry, type LoggedSet } from '../../lib/workout';
 import { themed } from '../../lib/theme';
 
 function greeting(h: number) {
@@ -42,19 +42,23 @@ export default function TodayScreen() {
 
   const load = useCallback(async () => {
     setNow(new Date());
+    // One read of the workout log feeds both today's sets and the weekly numbers.
+    const lifts = loadWorkoutLog().catch(() => ({}) as Awaited<ReturnType<typeof loadWorkoutLog>>);
     await Promise.all([
       loadProfile().then(setProfile),
       loadDay(foodDayKey()).then(setFoods),
-      loadWorkoutDay(todayKey()).then(setLog),
+      lifts.then((l) => setLog(l[todayKey()] ?? {})),
       loadHistory().then(setHistory),
       fetchFitnessDays(1)
         .then((d) => setFitness(d[0]?.day === todayKey() ? d[0] : null))
         .catch(() => setFitness(null)),
       loadWater().then(setWaterState),
-      Promise.all([allFoods(shiftDay(foodDayKey(), -365)), loadWorkoutLog()]).then(([food, lifts]) => {
-        const liftedOn = new Set(Object.entries(lifts).filter(([, d]) => Object.values(d).some((sets) => sets.some(isFilled))).map(([k]) => k));
-        setWeek({ food, liftedOn });
-      }).catch(() => setWeek(null)),
+      Promise.all([allFoods(shiftDay(foodDayKey(), -365)), lifts])
+        .then(([food, l]) => {
+          const liftedOn = new Set(Object.entries(l).filter(([, d]) => Object.values(d).some((sets) => sets.some(isFilled))).map(([k]) => k));
+          setWeek({ food, liftedOn });
+        })
+        .catch(() => setWeek(null)),
     ]);
   }, []);
 

@@ -48,7 +48,24 @@ function report(e: unknown) {
   cloudSyncError = /user_data|schema cache/.test(msg) ? 'Run supabase/sync-everything.sql in Supabase once to sync this.' : msg;
 }
 
-export async function syncedLoad<T>(key: string, fallback: T, merge: (local: T, remote: T) => T): Promise<T> {
+const inFlight = new Map<string, Promise<unknown>>();
+
+/**
+ * Loads a key, asking the account once even when several parts of a page ask for the same key at the same time
+ * (Workout reads the workout log three ways when it opens).
+ */
+export function syncedLoad<T>(key: string, fallback: T, merge: (local: T, remote: T) => T): Promise<T> {
+  // Each caller gets its own copy, so one changing what it got can't affect another.
+  const copy = (v: unknown) => (v !== null && typeof v === 'object' ? (JSON.parse(JSON.stringify(v)) as T) : (v as T));
+  let p = inFlight.get(key) as Promise<T> | undefined;
+  if (!p) {
+    p = syncedLoadOnce(key, fallback, merge).finally(() => inFlight.delete(key));
+    inFlight.set(key, p);
+  }
+  return p.then(copy);
+}
+
+async function syncedLoadOnce<T>(key: string, fallback: T, merge: (local: T, remote: T) => T): Promise<T> {
   const local = await readLocal(key, fallback);
   if (!(await signedIn())) return local;
   try {
