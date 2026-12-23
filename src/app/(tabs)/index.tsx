@@ -2,7 +2,8 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useFocusEffect, type Href } from 'expo-router';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, Share, StyleSheet, Text, View } from 'react-native';
+import * as Clipboard from 'expo-clipboard';
 import { card, colors, Screen } from '../../components/Screen';
 import { SettingsButton } from '../../components/SettingsSheet';
 import { SyncNotice } from '../../components/SyncNotice';
@@ -269,6 +270,7 @@ function WaterCard({ glasses, onChange }: { glasses: number; onChange: (n: numbe
 /** The last 7 days: average calories, workouts, water and sleep. */
 function WeekCard({ week, water, profile }: { week: WeekData | null; water: Record<string, number>; profile: CalorieProfile | null | undefined }) {
   const { sleep } = useApp();
+  const [copied, setCopied] = useState(false);
   if (!week) return null;
   const days = lastWeek(foodDayKey());
   const cals = days.map((d) => Math.round((week.food[d] ?? []).reduce((s, f) => s + f.calories, 0)));
@@ -280,9 +282,34 @@ function WeekCard({ week, water, profile }: { week: WeekData | null; water: Reco
   const nights = sleep.filter((n) => days.includes(n.night));
   const avgSleep = average(nights.map((n) => n.asleep_min));
   const max = Math.max(goal ?? 0, ...cals, 1);
+  const share = async () => {
+    const msg = [
+      'My last 7 days in Wellness',
+      avgCal ? `🍽️ ${avgCal.toLocaleString()} cal a day on average${goal ? ` (${onTarget} of 7 days on target)` : ''}` : '',
+      `💪 ${lifts} workout${lifts === 1 ? '' : 's'}`,
+      avgWater ? `💧 ${avgWater} glasses of water a day` : '',
+      avgSleep ? `🌙 ${formatMinutes(avgSleep)} of sleep a night` : '',
+    ]
+      .filter(Boolean)
+      .join('\n');
+    try {
+      await Share.share({ message: msg });
+    } catch {
+      // Browsers without a share sheet: copy it instead.
+      await Clipboard.setStringAsync(msg).catch(() => {});
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    }
+  };
   return (
     <View style={card.box}>
-      <Text style={card.heading}>📈 Last 7 days</Text>
+      <View style={styles.tileHead}>
+        <Text style={[card.heading, { marginBottom: 0 }]}>📈 Last 7 days</Text>
+        <Pressable onPress={share} hitSlop={8} accessibilityRole="button" accessibilityLabel="Share my week" style={styles.open}>
+          <Ionicons name={copied ? 'checkmark' : 'share-outline'} size={15} color={colors.link} />
+          <Text style={styles.openText}> {copied ? 'Copied' : 'Share'}</Text>
+        </Pressable>
+      </View>
       <View style={styles.weekBars}>
         {days.map((d, i) => {
           const [y, m, dd] = d.split('-').map(Number);

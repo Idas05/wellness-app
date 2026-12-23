@@ -23,6 +23,7 @@ import {
   type Exercise,
   type HistoryEntry,
   type LoggedSet,
+  volume,
 } from '../../lib/workout';
 import { decimalText, digitsText } from '../../lib/numbers';
 import { daysSinceLast, loadEntries, series, type BodyEntry } from '../../lib/body';
@@ -195,6 +196,7 @@ export default function WorkoutScreen() {
         <Text style={card.heading}>{selected === today ? 'Today' : day.short}</Text>
         <Text style={styles.dayHeading}>{day.title === 'Rest' ? 'Rest day' : `${day.title} day`}</Text>
         <Text style={styles.muted}>{day.focus}</Text>
+        {selected === today && day.exercises.length > 0 ? <TodayStats day={day} log={log} bests={bests} /> : null}
 
         {day.exercises.length > 0 ? (
           <Text style={styles.hint}>
@@ -269,6 +271,41 @@ export default function WorkoutScreen() {
         <Text style={styles.link}>Change my weight or goal ›</Text>
       </Pressable>
     </Screen>
+  );
+}
+
+/** Sets done, total volume and PRs for today's workout, like a gym logbook's header. */
+function TodayStats({ day, log, bests }: { day: { exercises: Exercise[] }; log: Record<string, LoggedSet[]>; bests: Record<string, number> }) {
+  const total = day.exercises.reduce((n, e) => n + setCount(e.sets), 0);
+  let done = 0;
+  let vol = 0;
+  let prs = 0;
+  for (const e of day.exercises) {
+    const sets = (log[e.name] ?? []).filter(isFilled);
+    done += sets.length;
+    vol += volume(sets);
+    const b = bests[e.name];
+    if (b && sets.some((s) => s.reps.trim() !== '' && (parseFloat(s.weight) || 0) > b)) prs++;
+  }
+  return (
+    <View style={styles.statsRow}>
+      <View style={styles.statBox}>
+        <Text style={styles.statLabel}>Sets</Text>
+        <Text style={styles.statVal}>
+          {done} / {total}
+        </Text>
+      </View>
+      <View style={styles.statBox}>
+        <Text style={styles.statLabel}>Volume</Text>
+        <Text style={styles.statVal}>
+          {Math.round(showW(vol)).toLocaleString()} {wUnit()}
+        </Text>
+      </View>
+      <View style={styles.statBox}>
+        <Text style={styles.statLabel}>PRs</Text>
+        <Text style={styles.statVal}>{prs ? `🏆 ${prs}` : '0'}</Text>
+      </View>
+    </View>
   );
 }
 
@@ -542,4 +579,8 @@ const styles = themed(() => StyleSheet.create({
   cardioSetting: { fontSize: 15, fontWeight: '700', color: colors.link, marginTop: 2 },
   cardioWhat: { fontSize: 17, fontWeight: '700', color: colors.ink, marginLeft: 8, flexShrink: 1 },
   pr: { fontSize: 13, fontWeight: '800', color: '#FBBF24', marginTop: 4 },
+  statsRow: { flexDirection: 'row', gap: 8, marginTop: 12 },
+  statBox: { flex: 1, backgroundColor: colors.field, borderRadius: 12, paddingVertical: 10, paddingHorizontal: 12 },
+  statLabel: { fontSize: 11, fontWeight: '700', color: colors.muted, textTransform: 'uppercase', letterSpacing: 0.5 },
+  statVal: { fontSize: 17, fontWeight: '800', color: colors.ink, marginTop: 2 },
 }));
