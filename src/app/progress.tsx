@@ -80,7 +80,7 @@ export default function ProgressScreen() {
 
   return (
     <Screen title="Progress" subtitle="Every workout you set in stone">
-      <Pressable onPress={back} style={styles.back} accessibilityRole="link">
+      <Pressable onPress={back} style={styles.back} accessibilityRole="link" hitSlop={12}>
         <Text style={styles.backText}>‹ Back to Workout</Text>
       </Pressable>
 

@@ -79,7 +79,7 @@ export default function RecipeScreen() {
 
   return (
     <Screen title={id ? 'Edit recipe' : 'Add recipe'} subtitle="Saved recipes show up under My recipes">
-      <Pressable onPress={back} style={styles.back} accessibilityRole="link">
+      <Pressable onPress={back} style={styles.back} accessibilityRole="link" hitSlop={12}>
         <Text style={styles.backText}>‹ Back</Text>
       </Pressable>
 
