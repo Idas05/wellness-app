@@ -1,6 +1,7 @@
 // Website: uses the browser's built-in desktop notifications (free).
 // The browser shows them while the website is open in a tab.
 import { getCategory } from './categories';
+import { mayNotify } from './prefs';
 import type { Reminder } from './reminders';
 
 export const NOTIFICATION_LIMIT = Infinity;
@@ -44,7 +45,7 @@ function check(reminders: Reminder[]) {
   if (!supported() || Notification.permission !== 'granted') return;
   const weekday = now.getDay() + 1; // 1 = Sunday
   for (const r of reminders) {
-    if (!r.enabled || !r.days.includes(weekday)) continue;
+    if (!r.enabled || !r.days.includes(weekday) || !mayNotify(r)) continue;
     const due = new Date(now.getFullYear(), now.getMonth(), now.getDate(), r.hour, r.minute).getTime();
     if (due <= since || due > now.getTime()) continue;
     const key = `${r.id}@${due}`;

@@ -71,7 +71,7 @@ export default function FitnessTrackScreen() {
             <Text style={card.heading}>{dayLabel(latest.day, true)}</Text>
             <Text style={styles.big}>{fmt(latest.steps)}</Text>
             <Text style={styles.bigUnit}>steps</Text>
-            <Goal label="Steps" value={latest.steps} goal={STEP_GOAL} unit="" color="#3B82F6" />
+            <Goal label="Steps" value={latest.steps} goal={STEP_GOAL} unit="" color={colors.accent} />
             <Goal label="Exercise" value={latest.exercise_min} goal={EXERCISE_GOAL} unit=" min" color="#22D3EE" />
 
             <View style={styles.grid}>
@@ -94,7 +94,7 @@ export default function FitnessTrackScreen() {
                   return (
                     <View key={d.day} style={styles.barCol}>
                       <Text style={styles.barValue}>{d.steps == null ? '' : d.steps >= 1000 ? `${(d.steps / 1000).toFixed(1)}k` : d.steps}</Text>
-                      <View style={[styles.bar, { height: h, backgroundColor: hit ? '#3B82F6' : colors.border }]} />
+                      <View style={[styles.bar, { height: h, backgroundColor: hit ? colors.accent : colors.border }]} />
                       <Text style={styles.barLabel}>{d.day === todayKey() ? 'Today' : new Date(`${d.day}T12:00:00`).toLocaleDateString([], { weekday: 'short' })}</Text>
                     </View>
                   );

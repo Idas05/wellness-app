@@ -2,6 +2,7 @@ import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useRef, useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { BarcodeScanner } from '../../components/BarcodeScanner';
+import { ProfileForm } from '../../components/ProfileForm';
 import { SyncNotice } from '../../components/SyncNotice';
 import { MACRO_COLORS, MACRO_LABELS } from '../../components/MacroLine';
 import { card, colors, Screen } from '../../components/Screen';
@@ -29,6 +30,7 @@ import { newId } from '../../lib/reminders';
 import { decimalText, digitsText } from '../../lib/numbers';
 import { useApp } from '../../lib/store';
 import { themed } from '../../lib/theme';
+import { fmtW, isMetric } from '../../lib/units';
 
 const MIN_LABEL: Record<Sex, string> = { male: '1,500 cal', female: '1,200 cal' };
 
@@ -80,7 +82,7 @@ export default function CaloriesScreen() {
   if (!profile || editing || !profile.activity) {
     return (
       <Screen title="Cal Counter" subtitle="A few questions to work out your daily calories">
-        <Questionnaire
+        <ProfileForm
           initial={profile}
           onCancel={profile?.activity ? () => setEditing(false) : undefined}
           onDone={async (p) => {
@@ -147,18 +149,18 @@ export default function CaloriesScreen() {
         <Text style={card.heading}>Your plan</Text>
         <Text style={styles.body}>
           {plan.goal === 'lose' && plan.floored && plan.dailyCalories >= plan.maintenance
-            ? `Eat about ${plan.dailyCalories.toLocaleString()} calories a day and move more to go from ${profile.weightLb} to ${profile.goalWeightLb} lb.`
+            ? `Eat about ${plan.dailyCalories.toLocaleString()} calories a day and move more to go from ${fmtW(profile.weightLb)} to ${fmtW(profile.goalWeightLb)}.`
             : plan.goal === 'lose'
-            ? `Eat about ${plan.dailyCalories.toLocaleString()} calories a day to go from ${profile.weightLb} to ${profile.goalWeightLb} lb.`
+            ? `Eat about ${plan.dailyCalories.toLocaleString()} calories a day to go from ${fmtW(profile.weightLb)} to ${fmtW(profile.goalWeightLb)}.`
             : plan.goal === 'gain'
-              ? `Eat about ${plan.dailyCalories.toLocaleString()} calories a day to go from ${profile.weightLb} to ${profile.goalWeightLb} lb.`
-              : `Eat about ${plan.dailyCalories.toLocaleString()} calories a day to stay at ${profile.weightLb} lb.`}
+              ? `Eat about ${plan.dailyCalories.toLocaleString()} calories a day to go from ${fmtW(profile.weightLb)} to ${fmtW(profile.goalWeightLb)}.`
+              : `Eat about ${plan.dailyCalories.toLocaleString()} calories a day to stay at ${fmtW(profile.weightLb)}.`}
         </Text>
         {plan.floored ? (
           <Text style={styles.muted}>
             {plan.dailyCalories >= plan.maintenance
               ? `${MIN_LABEL[profile.sex]} is the least we suggest eating without a doctor's advice, and it's about what your body burns. To lose weight, add more daily movement, like walks and the workouts in Workout.`
-              : `${MIN_LABEL[profile.sex]} is the least we suggest eating without a doctor's advice, so the pace is slower than the usual 1 lb a week.`}
+              : `${MIN_LABEL[profile.sex]} is the least we suggest eating without a doctor's advice, so the pace is slower than the usual ${isMetric() ? '0.5 kg' : '1 lb'} a week.`}
           </Text>
         ) : null}
         {plan.weeksToGoal ? (
@@ -197,7 +199,7 @@ function CalorieBar({ eaten, goal, macros, macroGoal }: { eaten: number; goal: n
       </View>
       <View style={styles.track} accessibilityRole="progressbar" accessibilityValue={{ min: 0, max: goal, now: eaten }}>
         <View
-          style={[styles.fill, { width: `${Math.min(pct, 1) * 100}%`, backgroundColor: over ? '#F29E6D' : '#3B82F6' }]}
+          style={[styles.fill, { width: `${Math.min(pct, 1) * 100}%`, backgroundColor: over ? '#F29E6D' : colors.accent }]}
         />
       </View>
       <View style={styles.macroRow}>
@@ -273,134 +275,6 @@ function MealSection({
           <Text style={styles.lightText}>📷 Scan</Text>
         </Pressable>
       </View>
-    </View>
-  );
-}
-
-function Questionnaire({
-  initial,
-  onDone,
-  onCancel,
-}: {
-  initial: CalorieProfile | null;
-  onDone: (p: CalorieProfile) => void;
-  onCancel?: () => void;
-}) {
-  const [age, setAge] = useState(initial ? String(initial.age) : '');
-  const [feet, setFeet] = useState(initial ? String(Math.floor(initial.heightIn / 12)) : '');
-  const [inches, setInches] = useState(initial ? String(initial.heightIn % 12) : '');
-  const [sex, setSex] = useState<Sex | null>(initial?.sex ?? null);
-  const [weight, setWeight] = useState(initial ? String(initial.weightLb) : '');
-  const [goal, setGoal] = useState(initial ? String(initial.goalWeightLb) : '');
-  const [activity, setActivity] = useState<ActivityLevel | null>(initial?.activity ?? null);
-
-  const num = (s: string) => parseFloat(s);
-  const heightIn = num(feet) * 12 + (num(inches) || 0);
-  const problems: string[] = [];
-  if (!(num(age) >= 13 && num(age) <= 100)) problems.push('age (13 to 100)');
-  if (!(num(inches || '0') >= 0 && num(inches || '0') <= 11)) problems.push('inches (0 to 11)');
-  else if (!(heightIn >= 48 && heightIn <= 90)) problems.push('height (4 ft to 7 ft 6 in)');
-  if (!sex) problems.push('sex');
-  if (!(num(weight) >= 70 && num(weight) <= 600)) problems.push('weight (70 to 600 lb)');
-  if (!(num(goal) >= 70 && num(goal) <= 600)) problems.push('goal weight (70 to 600 lb)');
-  if (!activity) problems.push('daily activity');
-  const ok = problems.length === 0;
-
-  const digits = (set: (s: string) => void, decimal = false) => (t: string) => set(decimal ? decimalText(t) : digitsText(t));
-  // Only point out answers you've started on, so a blank form isn't a wall of red.
-  const touched = [age, feet, inches, weight, goal].some((x) => x !== '') || sex !== null || activity !== null;
-
-  return (
-    <View style={card.box}>
-      <Field label="Age">
-        <TextInput value={age} onChangeText={digits(setAge)} keyboardType="number-pad" placeholder="e.g. 20" placeholderTextColor="#5B6680" style={styles.input} />
-      </Field>
-
-      <Field label="Height">
-        <View style={styles.addRow}>
-          <View style={styles.unitBox}>
-            <TextInput value={feet} onChangeText={digits(setFeet)} keyboardType="number-pad" placeholder="5" placeholderTextColor="#5B6680" style={[styles.input, { flex: 1 }]} />
-            <Text style={styles.unit}>ft</Text>
-          </View>
-          <View style={styles.unitBox}>
-            <TextInput value={inches} onChangeText={digits(setInches)} keyboardType="number-pad" placeholder="10" placeholderTextColor="#5B6680" style={[styles.input, { flex: 1 }]} />
-            <Text style={styles.unit}>in</Text>
-          </View>
-        </View>
-      </Field>
-
-      <Field label="Sex">
-        <View style={styles.addRow}>
-          {(['male', 'female'] as const).map((s) => (
-            <Pressable key={s} onPress={() => setSex(s)} style={[styles.chip, sex === s && styles.chipOn]}>
-              <Text style={[styles.chipText, sex === s && { color: '#fff' }]}>{s === 'male' ? 'Male' : 'Female'}</Text>
-            </Pressable>
-          ))}
-        </View>
-      </Field>
-
-      <Field label="Weight">
-        <View style={styles.unitBox}>
-          <TextInput value={weight} onChangeText={digits(setWeight, true)} keyboardType="decimal-pad" placeholder="e.g. 180" placeholderTextColor="#5B6680" style={[styles.input, { flex: 1 }]} />
-          <Text style={styles.unit}>lb</Text>
-        </View>
-      </Field>
-
-      <Field label="Goal weight">
-        <View style={styles.unitBox}>
-          <TextInput value={goal} onChangeText={digits(setGoal, true)} keyboardType="decimal-pad" placeholder="e.g. 165" placeholderTextColor="#5B6680" style={[styles.input, { flex: 1 }]} />
-          <Text style={styles.unit}>lb</Text>
-        </View>
-      </Field>
-
-      <Field label="Daily activity">
-        {ACTIVITY_LEVELS.map((a) => (
-          <Pressable
-            key={a.id}
-            onPress={() => setActivity(a.id)}
-            style={[styles.option, activity === a.id && styles.chipOn]}
-            accessibilityRole="radio"
-            accessibilityState={{ selected: activity === a.id }}
-          >
-            <Text style={[styles.chipText, activity === a.id && { color: '#fff' }]}>{a.label}</Text>
-            <Text style={[styles.optionHint, activity === a.id && { color: 'rgba(255,255,255,0.75)' }]}>{a.hint}</Text>
-          </Pressable>
-        ))}
-      </Field>
-
-      <Pressable
-        disabled={!ok}
-        style={[styles.button, { marginTop: 20 }, !ok && { opacity: 0.4 }]}
-        onPress={() =>
-          sex &&
-          activity &&
-          onDone({
-            activity,
-            age: Math.round(num(age)),
-            heightIn: Math.round(heightIn),
-            sex,
-            weightLb: Math.round(num(weight)),
-            goalWeightLb: Math.round(num(goal)),
-          })
-        }
-      >
-        <Text style={styles.buttonText}>Work out my calories</Text>
-      </Pressable>
-      {!ok && touched ? <Text style={styles.problems}>Still needed: {problems.join(', ')}.</Text> : null}
-      {onCancel && (
-        <Pressable onPress={onCancel} style={{ padding: 12, alignItems: 'center' }}>
-          <Text style={[styles.muted, { fontWeight: '600' }]}>Cancel</Text>
-        </Pressable>
-      )}
-    </View>
-  );
-}
-
-function Field({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <View style={{ marginBottom: 14 }}>
-      <Text style={styles.label}>{label}</Text>
-      {children}
     </View>
   );
 }

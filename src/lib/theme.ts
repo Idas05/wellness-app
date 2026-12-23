@@ -40,19 +40,51 @@ const light: typeof dark = {
 };
 
 const KEY = 'settings.theme';
+const ACCENT_KEY = 'settings.accent';
+
+/** Accent colors to pick from. `link` is the lighter text shade used on dark, `linkLight` the deeper one used on white. */
+export const ACCENTS = [
+  { id: 'blue', label: 'Blue', accent: '#3B82F6', link: '#60A5FA', linkLight: '#2563EB' },
+  { id: 'purple', label: 'Purple', accent: '#8B5CF6', link: '#A78BFA', linkLight: '#7C3AED' },
+  { id: 'pink', label: 'Pink', accent: '#EC4899', link: '#F472B6', linkLight: '#DB2777' },
+  { id: 'orange', label: 'Orange', accent: '#F97316', link: '#FB923C', linkLight: '#EA580C' },
+  { id: 'green', label: 'Green', accent: '#10B981', link: '#34D399', linkLight: '#059669' },
+  { id: 'teal', label: 'Teal', accent: '#0EA5E9', link: '#38BDF8', linkLight: '#0284C7' },
+] as const;
+export type AccentId = (typeof ACCENTS)[number]['id'];
 
 /** The current palette. Its values change in place when the mode changes. */
 export const colors = { ...dark };
 
 let mode: ThemeMode = 'dark';
+let accent: AccentId = 'blue';
 let version = 0;
 const listeners = new Set<() => void>();
 
-function apply(next: ThemeMode) {
+function apply(next: ThemeMode, nextAccent: AccentId = accent) {
   mode = next;
-  Object.assign(colors, next === 'light' ? light : dark);
+  accent = nextAccent;
+  const a = ACCENTS.find((x) => x.id === nextAccent) ?? ACCENTS[0];
+  Object.assign(colors, next === 'light' ? light : dark, { accent: a.accent, link: next === 'light' ? a.linkLight : a.link });
   version++;
   listeners.forEach((l) => l());
+}
+
+/** The accent color with some see-through, e.g. alpha(0.4). */
+export function accentAlpha(alpha: number) {
+  const h = colors.accent.replace('#', '');
+  const [r, g, b] = [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16));
+  return `rgba(${r},${g},${b},${alpha})`;
+}
+
+export function getAccent() {
+  return accent;
+}
+
+export function setAccent(next: AccentId) {
+  if (next === accent) return;
+  apply(mode, next);
+  AsyncStorage.setItem(ACCENT_KEY, next).catch(() => {});
 }
 
 export function getThemeMode() {
@@ -65,21 +97,30 @@ export function setThemeMode(next: ThemeMode) {
   AsyncStorage.setItem(KEY, next).catch(() => {});
 }
 
-/** Reads the saved choice. Dark stays the default. */
+/** Reads the saved choices. Dark and blue stay the default. */
 export async function loadThemeMode() {
-  const saved = await AsyncStorage.getItem(KEY).catch(() => null);
-  if (saved === 'light' || saved === 'dark') apply(saved);
+  const [[, saved], [, savedAccent]] = await AsyncStorage.multiGet([KEY, ACCENT_KEY]).catch(() => [
+    [KEY, null],
+    [ACCENT_KEY, null],
+  ]);
+  const m = saved === 'light' || saved === 'dark' ? saved : mode;
+  const a = ACCENTS.some((x) => x.id === savedAccent) ? (savedAccent as AccentId) : accent;
+  apply(m, a);
 }
 
+const subscribe = (l: () => void) => {
+  listeners.add(l);
+  return () => {
+    listeners.delete(l);
+  };
+};
+
 export function useThemeMode(): ThemeMode {
-  return useSyncExternalStore(
-    (l) => {
-      listeners.add(l);
-      return () => listeners.delete(l);
-    },
-    () => mode,
-    () => mode,
-  );
+  return useSyncExternalStore(subscribe, () => mode, () => mode);
+}
+
+export function useAccent(): AccentId {
+  return useSyncExternalStore(subscribe, () => accent, () => accent);
 }
 
 /**

@@ -24,7 +24,7 @@ import {
 } from '../../lib/habits';
 import { DAY_LABELS } from '../../lib/reminders';
 import { useApp } from '../../lib/store';
-import { themed } from '../../lib/theme';
+import { accentAlpha, themed } from '../../lib/theme';
 
 const GREEN = '#22C55E';
 
@@ -194,7 +194,7 @@ function TodayCard({ habits, done, today, doneCount, dueCount }: { habits: Habit
       <View style={styles.week}>
         {week.map((d) => {
           const s = dayScore(habits, done, d);
-          const bg = s === null ? colors.field : s === 1 ? GREEN : s > 0 ? `rgba(59,130,246,${0.35 + s * 0.5})` : colors.line;
+          const bg = s === null ? colors.field : s === 1 ? GREEN : s > 0 ? accentAlpha(0.35 + s * 0.5) : colors.line;
           return (
             <View key={d} style={styles.weekCol}>
               <View style={[styles.weekDot, { backgroundColor: bg }, d === today && styles.weekToday]}>

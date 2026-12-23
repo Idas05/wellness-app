@@ -17,5 +17,5 @@ export async function exportCsv(filename: string, csv: string): Promise<void> {
   }
   const uri = `${cacheDirectory}${filename}`;
   await writeAsStringAsync(uri, csv);
-  await Sharing.shareAsync(uri, { mimeType: 'text/csv', UTI: 'public.comma-separated-values-text', dialogTitle: 'Workout progress' });
+  await Sharing.shareAsync(uri, { mimeType: 'text/csv', UTI: 'public.comma-separated-values-text', dialogTitle: filename });
 }

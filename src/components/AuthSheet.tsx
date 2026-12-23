@@ -168,7 +168,7 @@ const styles = themed(() => StyleSheet.create({
     marginBottom: 10,
   },
   message: { color: colors.dangerText, fontSize: 14, marginBottom: 6 },
-  primary: { marginTop: 8, backgroundColor: '#3B82F6', borderRadius: 14, padding: 16, alignItems: 'center' },
+  primary: { marginTop: 8, backgroundColor: colors.accent, borderRadius: 14, padding: 16, alignItems: 'center' },
   primaryText: { color: '#fff', fontSize: 16, fontWeight: '700' },
   secondary: { marginTop: 8, padding: 10, alignItems: 'center' },
   secondaryText: { fontSize: 15, color: colors.muted, fontWeight: '600' },

@@ -26,6 +26,7 @@ import { loadProfile, saveProfile, todayKey, type CalorieProfile } from '../lib/
 import { useApp } from '../lib/store';
 import { MAX_WEEKS, weightTrend, type WeightTrend } from '../lib/weightTrend';
 import { themed } from '../lib/theme';
+import { fmtW, isMetric, lenUnit, showLen, showW, toIn, toLb, wUnit } from '../lib/units';
 
 function shortDate(d: string): string {
   const [y, m, day] = d.split('-').map(Number);
@@ -49,6 +50,13 @@ type Draft = Record<Metric, string>;
 /** Sensible limits, in pounds and inches. */
 const RANGE = { lb: [50, 800], in: [5, 100] } as const;
 
+/** Saved values are pounds and inches; these show and read them in your units. */
+const shown = (unit: 'lb' | 'in', v: number) => (unit === 'lb' ? showW(v) : showLen(v));
+const stored = (unit: 'lb' | 'in', typed: number) => Math.round((unit === 'lb' ? toLb(typed) : toIn(typed)) * 100) / 100;
+const unitName = (unit: 'lb' | 'in') => (unit === 'lb' ? wUnit() : lenUnit());
+const unitWords = (unit: 'lb' | 'in') => (unit === 'lb' ? (isMetric() ? 'kilograms' : 'pounds') : isMetric() ? 'centimeters' : 'inches');
+const scalePoints = <P extends { value: number }>(unit: 'lb' | 'in', ps: P[]): P[] => ps.map((p) => ({ ...p, value: shown(unit, p.value) }));
+
 const emptyDraft = (): Draft => ({ weight: '', waist: '', chest: '', arms: '', hips: '', thighs: '' });
 
 export default function BodyProgressScreen() {
@@ -68,7 +76,7 @@ export default function BodyProgressScreen() {
   const fillDraft = (list: BodyEntry[]) => {
     const mine = list.find((e) => e.date === today);
     const d = emptyDraft();
-    for (const m of METRICS) if (mine?.values[m.key] !== undefined) d[m.key] = String(mine.values[m.key]);
+    for (const m of METRICS) if (mine?.values[m.key] !== undefined) d[m.key] = String(shown(m.unit, mine.values[m.key]!));
     setDraft(d);
   };
 
@@ -103,8 +111,9 @@ export default function BodyProgressScreen() {
   const hasInput = METRICS.some((m) => parseFloat(draft[m.key]) > 0);
   // Catch typos like 1400 lb or 3 in before they land in the chart.
   const outOfRange = METRICS.filter((m) => {
-    const n = parseFloat(draft[m.key]);
-    if (!(n > 0)) return false;
+    const typed = parseFloat(draft[m.key]);
+    if (!(typed > 0)) return false;
+    const n = stored(m.unit, typed);
     const [lo, hi] = RANGE[m.unit];
     return n < lo || n > hi;
   });
@@ -114,7 +123,7 @@ export default function BodyProgressScreen() {
     const values: Partial<Record<Metric, number>> = {};
     for (const m of METRICS) {
       const n = parseFloat(draft[m.key]);
-      if (n > 0) values[m.key] = n;
+      if (n > 0) values[m.key] = stored(m.unit, n);
     }
     if (!Object.keys(values).length) return;
     lastEdit.current = 0;
@@ -125,12 +134,12 @@ export default function BodyProgressScreen() {
     // Today's weigh-in becomes your current weight, so Cal Counter and Workout plan from it.
     if (values.weight !== undefined && next[next.length - 1]?.date === today) {
       const current = await loadProfile();
-      const lb = Math.round(values.weight);
+      const lb = isMetric() ? Math.round(values.weight * 10) / 10 : Math.round(values.weight);
       if (current && current.weightLb !== lb) {
         const updated = { ...current, weightLb: lb };
         await saveProfile(updated);
         setProfile(updated);
-        setPlanNote(`Your calorie and workout plan now uses ${lb} lb.`);
+        setPlanNote(`Your calorie and workout plan now uses ${fmtW(lb)}.`);
       }
     }
   };
@@ -214,7 +223,7 @@ export default function BodyProgressScreen() {
             return (
               <View key={m.key} style={styles.field}>
                 <Text style={styles.fieldLabel}>
-                  {m.label} <Text style={styles.fieldUnit}>({m.unit})</Text>
+                  {m.label} <Text style={styles.fieldUnit}>({unitName(m.unit)})</Text>
                 </Text>
                 <TextInput
                   value={draft[m.key]}
@@ -222,10 +231,10 @@ export default function BodyProgressScreen() {
                     lastEdit.current = Date.now();
                     setDraft((d) => ({ ...d, [m.key]: decimalText(t) }));
                   }}
-                  placeholder={last !== undefined ? `Last: ${fmt(last)}` : m.unit}
+                  placeholder={last !== undefined ? `Last: ${fmt(shown(m.unit, last))}` : unitName(m.unit)}
                   placeholderTextColor="#5B6680"
                   keyboardType="decimal-pad"
-                  accessibilityLabel={`${m.label} in ${m.unit === 'lb' ? 'pounds' : 'inches'}`}
+                  accessibilityLabel={`${m.label} in ${unitWords(m.unit)}`}
                   style={styles.input}
                 />
               </View>
@@ -235,7 +244,7 @@ export default function BodyProgressScreen() {
         <Text style={styles.hint}>Fill in whatever you measured. Measure around the widest part, tape snug but not tight.</Text>
         {outOfRange.length ? (
           <Text style={styles.error}>
-            Check {outOfRange.map((m) => m.label.toLowerCase()).join(' and ')}: that looks like a typo ({RANGE.lb[0]}–{RANGE.lb[1]} lb, {RANGE.in[0]}–{RANGE.in[1]} in).
+            Check {outOfRange.map((m) => m.label.toLowerCase()).join(' and ')}: that looks like a typo ({showW(RANGE.lb[0])}–{showW(RANGE.lb[1])} {wUnit()}, {showLen(RANGE.in[0])}–{showLen(RANGE.in[1])} {lenUnit()}).
           </Text>
         ) : null}
         <Pressable
@@ -269,15 +278,15 @@ export default function BodyProgressScreen() {
         </ScrollView>
         <BodyChart
           key={metric}
-          points={points}
-          unit={info.unit}
+          points={scalePoints(info.unit, points)}
+          unit={unitName(info.unit)}
           label={info.label}
-          trend={trend && trend.status !== 'need-more' ? trend.line : undefined}
-          goal={metric === 'weight' ? goalLb : null}
+          trend={trend && trend.status !== 'need-more' ? { from: scalePoints('lb', [trend.line.from])[0], to: scalePoints('lb', [trend.line.to])[0] } : undefined}
+          goal={metric === 'weight' && goalLb ? showW(goalLb) : null}
         />
         {change !== null ? (
           <Text style={styles.change}>
-            {change === 0 ? 'No change' : `${change > 0 ? '+' : '−'}${fmt(Math.abs(change))} ${info.unit}`} since {shortDate(points[0].date)}
+            {change === 0 ? 'No change' : `${change > 0 ? '+' : '−'}${fmt(shown(info.unit, Math.abs(change)))} ${unitName(info.unit)}`} since {shortDate(points[0].date)}
           </Text>
         ) : null}
         {trend ? (
@@ -358,7 +367,7 @@ export default function BodyProgressScreen() {
                 <Text style={styles.histDate}>{shortDate(e.date)}</Text>
                 <Text style={styles.histVals}>
                   {METRICS.filter((m) => e.values[m.key] !== undefined)
-                    .map((m) => `${m.label} ${fmt(e.values[m.key]!)} ${m.unit}`)
+                    .map((m) => `${m.label} ${fmt(shown(m.unit, e.values[m.key]!))} ${unitName(m.unit)}`)
                     .join('  ·  ')}
                 </Text>
               </View>
@@ -429,7 +438,7 @@ function GoalForecast({
   const [editing, setEditing] = useState(false);
   const [text, setText] = useState('');
   const goal = profile?.goalWeightLb;
-  const n = parseFloat(text);
+  const n = toLb(parseFloat(text));
   const valid = n >= RANGE.lb[0] && n <= RANGE.lb[1];
 
   let headline: string;
@@ -440,25 +449,25 @@ function GoalForecast({
         ? 'Log your weight to start your trend.'
         : 'Keep weighing in. Your trend and goal date show up once you have two weigh-ins at least a week apart.';
   } else {
-    const pace = Math.abs(trend.perWeek) < 0.1 ? 'Holding steady' : `${trend.perWeek > 0 ? '+' : '−'}${fmt(Math.abs(trend.perWeek))} lb a week`;
+    const pace = Math.abs(trend.perWeek) < 0.1 ? 'Holding steady' : `${trend.perWeek > 0 ? '+' : '−'}${fmt(showW(Math.abs(trend.perWeek)))} ${wUnit()} a week`;
     detail = `Trend: ${pace}, from your weigh-ins since ${shortDate(trend.line.from.date)}.`;
     if (!goal) headline = 'Set a goal weight to see when you’ll reach it.';
-    else if (trend.status === 'reached') headline = `You’re at your goal of ${fmt(goal)} lb. Nice work!`;
+    else if (trend.status === 'reached') headline = `You’re at your goal of ${fmtW(goal)}. Nice work!`;
     else if (trend.status === 'toward' && trend.weeksToGoal! <= MAX_WEEKS)
-      headline = `At this pace you’ll reach ${fmt(goal)} lb around ${longDate(trend.goalDate!)}${awayFromToday(trend.goalDate!)}.`;
-    else if (trend.status === 'toward') headline = `At this pace ${fmt(goal)} lb is more than 2 years away. A slightly bigger change would speed it up.`;
-    else if (trend.status === 'flat') headline = `Your weight is holding steady, so there’s no date for ${fmt(goal)} lb yet.`;
-    else headline = `Your weight is moving away from ${fmt(goal)} lb right now, so there’s no goal date yet.`;
+      headline = `At this pace you’ll reach ${fmtW(goal)} around ${longDate(trend.goalDate!)}${awayFromToday(trend.goalDate!)}.`;
+    else if (trend.status === 'toward') headline = `At this pace ${fmtW(goal)} is more than 2 years away. A slightly bigger change would speed it up.`;
+    else if (trend.status === 'flat') headline = `Your weight is holding steady, so there’s no date for ${fmtW(goal)} yet.`;
+    else headline = `Your weight is moving away from ${fmtW(goal)} right now, so there’s no goal date yet.`;
   }
 
   return (
     <View style={styles.forecast}>
       <View style={styles.forecastTop}>
-        <Text style={styles.forecastLabel}>Goal{goal ? `: ${fmt(goal)} lb` : ''}</Text>
+        <Text style={styles.forecastLabel}>Goal{goal ? `: ${fmtW(goal)}` : ''}</Text>
         {profile && !editing ? (
           <Pressable
             onPress={() => {
-              setText(goal ? String(goal) : '');
+              setText(goal ? String(showW(goal)) : '');
               setEditing(true);
             }}
             hitSlop={10}
@@ -473,17 +482,17 @@ function GoalForecast({
           <TextInput
             value={text}
             onChangeText={(t) => setText(decimalText(t))}
-            placeholder="Goal weight (lb)"
+            placeholder={`Goal weight (${wUnit()})`}
             placeholderTextColor="#5B6680"
             keyboardType="decimal-pad"
-            accessibilityLabel="Goal weight in pounds"
+            accessibilityLabel={`Goal weight in ${unitWords('lb')}`}
             autoFocus
             style={[styles.input, { flex: 1 }]}
           />
           <Pressable
             onPress={() => {
               if (!valid) return;
-              onGoal(Math.round(n));
+              onGoal(isMetric() ? Math.round(n * 10) / 10 : Math.round(n));
               setEditing(false);
             }}
             disabled={!valid}

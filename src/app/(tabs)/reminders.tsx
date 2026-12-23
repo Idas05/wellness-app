@@ -185,7 +185,7 @@ function FilterChip({ label, active, color, onPress }: { label: string; active: 
   return (
     <Pressable
       onPress={onPress}
-      style={[styles.chip, active && { backgroundColor: color ?? '#3B82F6', borderColor: color ?? '#3B82F6' }]}
+      style={[styles.chip, active && { backgroundColor: color ?? colors.accent, borderColor: color ?? colors.accent }]}
     >
       <Text style={[styles.chipText, active && { color: color ? '#05070D' : '#fff' }]}>{label}</Text>
     </Pressable>
@@ -204,7 +204,7 @@ const styles = themed(() => StyleSheet.create({
   },
   accountText: { flex: 1, color: colors.ink, fontSize: 14 },
   accountLink: { color: colors.link, fontSize: 14, fontWeight: '700' },
-  permButton: { backgroundColor: '#3B82F6', borderRadius: 12, padding: 12, marginBottom: 12, alignItems: 'center' },
+  permButton: { backgroundColor: colors.accent, borderRadius: 12, padding: 12, marginBottom: 12, alignItems: 'center' },
   permText: { color: '#fff', fontSize: 15, fontWeight: '700' },
   banner: { backgroundColor: colors.dangerBg, borderRadius: 12, padding: 12, marginBottom: 12 },
   bannerText: { color: colors.dangerText, fontSize: 14 },
@@ -231,7 +231,7 @@ const styles = themed(() => StyleSheet.create({
     position: 'absolute',
     bottom: 112,
     alignSelf: 'center',
-    backgroundColor: '#3B82F6',
+    backgroundColor: colors.accent,
     paddingVertical: 16,
     paddingHorizontal: 28,
     borderRadius: 999,
