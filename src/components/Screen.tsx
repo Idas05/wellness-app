@@ -1,4 +1,5 @@
-import type { ReactNode } from 'react';
+import { useCallback, type ReactNode } from 'react';
+import { useFocusEffect } from 'expo-router';
 import { KeyboardAvoidingView, Platform, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { colors, themed } from '../lib/theme';
@@ -19,6 +20,12 @@ type Props = {
 
 /** A tab page: safe-area top, big title, scrolls, and leaves room for the tab bar. */
 export function Screen({ title, subtitle, children, refreshing, onRefresh, overlay, pinned, headerRight }: Props) {
+  // On the website, name the browser tab after the page ("Workout · Wellness").
+  useFocusEffect(
+    useCallback(() => {
+      if (Platform.OS === 'web' && typeof document !== 'undefined') document.title = title === 'Today' ? 'Wellness' : `${title} · Wellness`;
+    }, [title]),
+  );
   return (
     <SafeAreaView edges={['top']} style={styles.safe}>
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>

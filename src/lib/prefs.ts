@@ -10,7 +10,7 @@ export type TabId = (typeof TAB_IDS)[number];
 
 /** Reminder sections grouped for the notification switches. */
 export const NOTIFY_GROUPS = [
-  { id: 'routine', label: 'Daily routine', hint: 'Wake up, personal hygiene, bedtime', categories: ['wakeup', 'hygiene', 'bedtime'] },
+  { id: 'routine', label: 'Daily routine', hint: 'Wake up, personal hygiene, water, bedtime', categories: ['wakeup', 'hygiene', 'water', 'bedtime'] },
   { id: 'meals', label: 'Meals', hint: 'Breakfast, lunch, dinner', categories: ['breakfast', 'lunch', 'dinner'] },
   { id: 'workouts', label: 'Workouts', hint: 'Gym', categories: ['gym'] },
 ] as const satisfies readonly { id: string; label: string; hint: string; categories: readonly CategoryId[] }[];

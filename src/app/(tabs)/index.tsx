@@ -1,6 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useFocusEffect, type Href } from 'expo-router';
-import { useCallback, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { card, colors, Screen } from '../../components/Screen';
 import { SettingsButton } from '../../components/SettingsSheet';
@@ -74,6 +75,7 @@ export default function TodayScreen() {
   return (
     <Screen title="Today" subtitle={subtitle} refreshing={refreshing} onRefresh={onRefresh} headerRight={<SettingsButton />}>
       <SyncNotice />
+      <GetStarted profile={profile} reminders={reminders.length} />
       <StreakRow week={week} />
       <FocusCard profile={profile} foods={foods} log={log} glasses={water[foodDayKey()] ?? 0} now={now} />
       <FoodCard profile={profile} foods={foods} />
@@ -109,6 +111,53 @@ function Tile({ icon, title, to, action, children }: { icon: string; title: stri
       </View>
       {children}
     </Pressable>
+  );
+}
+
+const STARTED_KEY = 'settings.getStartedDone';
+
+/** A short setup list for new users. Hides itself when everything is done or you close it. */
+function GetStarted({ profile, reminders }: { profile: CalorieProfile | null | undefined; reminders: number }) {
+  const { userEmail, sleep, setAuthOpen } = useApp();
+  const [hidden, setHidden] = useState<boolean | null>(null);
+  useEffect(() => {
+    AsyncStorage.getItem(STARTED_KEY).then((v) => setHidden(v === '1')).catch(() => setHidden(false));
+  }, []);
+  if (hidden !== false || profile === undefined) return null;
+  const steps = [
+    { done: !!profile?.activity, label: 'Set your calorie goal', hint: 'A few questions in Cal Counter', go: () => router.navigate('/calories') },
+    { done: reminders > 0, label: 'Add a reminder', hint: 'Wake up, meals, gym, bedtime', go: () => router.navigate('/reminders') },
+    { done: !!userEmail, label: 'Sign in to sync', hint: 'Keeps your phone and the website in step', go: () => setAuthOpen(true) },
+    { done: sleep.length > 0, label: 'Connect Apple Watch sleep', hint: 'A free iPhone Shortcut, about 5 minutes', go: () => router.navigate('/sleep') },
+  ];
+  const done = steps.filter((s) => s.done).length;
+  if (done === steps.length) return null;
+  const close = () => {
+    setHidden(true);
+    AsyncStorage.setItem(STARTED_KEY, '1').catch(() => {});
+  };
+  return (
+    <View style={card.box}>
+      <View style={styles.tileHead}>
+        <Text style={[card.heading, { marginBottom: 0 }]}>🚀 Get started · {done} of {steps.length}</Text>
+        <Pressable onPress={close} hitSlop={10} accessibilityRole="button" accessibilityLabel="Hide get started">
+          <Ionicons name="close" size={18} color={colors.muted} />
+        </Pressable>
+      </View>
+      <View style={styles.track}>
+        <View style={[styles.fill, { width: `${(done / steps.length) * 100}%`, backgroundColor: colors.accent }]} />
+      </View>
+      {steps.map((s) => (
+        <Pressable key={s.label} onPress={s.done ? undefined : s.go} disabled={s.done} style={styles.startRow} accessibilityRole="button" accessibilityState={{ checked: s.done }}>
+          <Ionicons name={s.done ? 'checkmark-circle' : 'ellipse-outline'} size={22} color={s.done ? '#5BBF7A' : colors.muted} />
+          <View style={{ flex: 1 }}>
+            <Text style={[styles.startLabel, s.done && styles.startDone]}>{s.label}</Text>
+            {!s.done ? <Text style={styles.statSub}>{s.hint}</Text> : null}
+          </View>
+          {!s.done ? <Ionicons name="chevron-forward" size={16} color={colors.link} /> : null}
+        </Pressable>
+      ))}
+    </View>
   );
 }
 
@@ -468,6 +517,9 @@ const styles = themed(() => StyleSheet.create({
   reminderNext: { backgroundColor: colors.highlight },
   reminderTime: { fontSize: 15, fontWeight: '700', color: colors.ink, width: 76 },
   reminderTitle: { flex: 1, fontSize: 14, color: colors.ink },
+  startRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10 },
+  startLabel: { fontSize: 15, fontWeight: '700', color: colors.ink },
+  startDone: { color: colors.muted, textDecorationLine: 'line-through', fontWeight: '600' },
   focus: { backgroundColor: colors.highlight, borderColor: colors.border },
   focusText: { fontSize: 16, lineHeight: 23, color: colors.ink, fontWeight: '500' },
   streakRow: { flexDirection: 'row', gap: 10, marginBottom: 14 },
