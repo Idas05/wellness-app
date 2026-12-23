@@ -58,7 +58,7 @@ function PillTabBar({ state, emitter, navigateToTab }: BottomTabBarProps) {
               <Ionicons name={focused ? tab.iconActive : tab.icon} size={focused ? 20 : 23} color={focused ? '#fff' : colors.muted} />
               {/* Only the open tab shows its name, which keeps the bar clean and leaves room for more tabs. */}
               {focused ? (
-                <Text style={styles.label} numberOfLines={1}>
+                <Text style={[styles.label, widths.active < 120 && { fontSize: 12 }]} numberOfLines={1}>
                   {tab.label}
                 </Text>
               ) : null}
