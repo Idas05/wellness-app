@@ -28,6 +28,7 @@ import {
 import { macroGoals, roundMacros, sumMacros, type Macros } from '../../lib/macros';
 import { newId } from '../../lib/reminders';
 import { shiftDay } from '../../lib/streaks';
+import * as haptics from '../../lib/haptics';
 import { decimalText, digitsText } from '../../lib/numbers';
 import { useApp } from '../../lib/store';
 import { themed } from '../../lib/theme';
@@ -126,6 +127,7 @@ export default function CaloriesScreen() {
           onScan={() => setScanMeal(m.id)}
           yesterday={yesterday.filter((f) => mealOf(f) === m.id)}
           onCopyYesterday={(items) => {
+            haptics.success();
             const at = new Date().toISOString();
             updateFoods([...foods, ...items.map(({ synced: _s, ...f }) => ({ ...f, id: newId(), at, meal: m.id }))]);
           }}

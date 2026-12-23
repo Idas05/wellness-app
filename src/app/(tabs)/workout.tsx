@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, Platform, Pressable, StyleSheet, Text, TextInput, View, type TextInputProps } from 'react-native';
 import { card, colors, Screen } from '../../components/Screen';
 import { RestTimer, restSeconds } from '../../components/RestTimer';
+import * as haptics from '../../lib/haptics';
 import { useApp } from '../../lib/store';
 import { SyncNotice } from '../../components/SyncNotice';
 import { loadProfile, todayKey, type CalorieProfile } from '../../lib/nutrition';
@@ -75,6 +76,7 @@ export default function WorkoutScreen() {
     const before = (log[name] ?? []).filter((s) => s.reps.trim() !== '').length;
     const after = sets.filter((s) => s.reps.trim() !== '').length;
     if (restAfter && after > before) {
+      haptics.select();
       setRestTotal(restAfter);
       setRestEnds(Date.now() + restAfter * 1000);
     }

@@ -14,6 +14,40 @@ function shortDate(d: string): string {
   return new Date(y, m - 1, day).toLocaleDateString([], { month: 'short', day: 'numeric' });
 }
 
+/** Your heaviest set for each exercise, and when you lifted it. */
+function Records({ groups }: { groups: Map<string, HistoryEntry[]> }) {
+  const rows = [...groups.entries()]
+    .map(([name, entries]) => {
+      let best = { w: 0, reps: '', date: '' };
+      for (const e of entries)
+        for (const s of e.sets) {
+          const w = parseFloat(s.weight) || 0;
+          if (w > best.w || (w === best.w && best.date && e.date < best.date)) best = { w, reps: s.reps, date: e.date };
+        }
+      return { name, ...best };
+    })
+    .filter((r) => r.w > 0)
+    .sort((a, b) => b.date.localeCompare(a.date));
+  if (!rows.length) return null;
+  return (
+    <View style={card.box}>
+      <Text style={card.heading}>🏆 Personal records</Text>
+      {rows.map((r, i) => (
+        <View key={r.name} style={[styles.prRow, i > 0 && { borderTopWidth: 1, borderTopColor: colors.line }]}>
+          <Text style={styles.prName} numberOfLines={1}>
+            {r.name}
+          </Text>
+          <Text style={styles.prVal}>
+            {showWText(String(r.w))} {wUnit()}
+            {r.reps ? ` × ${r.reps}` : ''}
+          </Text>
+          <Text style={styles.prDate}>{shortDate(r.date)}</Text>
+        </View>
+      ))}
+    </View>
+  );
+}
+
 export default function ProgressScreen() {
   const [history, setHistory] = useState<HistoryEntry[] | null>(null);
   const [filter, setFilter] = useState<string | null>(null);
@@ -70,6 +104,8 @@ export default function ProgressScreen() {
               : 'Save it to Files, open it in Numbers, or AirDrop it.'}
           </Text>
           {error ? <Text style={styles.error}>{error}</Text> : null}
+
+          <Records groups={groups} />
 
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
             {[null, ...names].map((n) => {
@@ -140,4 +176,8 @@ const styles = themed(() => StyleSheet.create({
   cDate: { width: 52 },
   cSets: { flex: 1, minWidth: 0 },
   cNum: { width: 56, textAlign: 'right' },
+  prRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10 },
+  prName: { flex: 1, fontSize: 15, color: colors.ink, fontWeight: '600' },
+  prVal: { fontSize: 15, color: colors.ink, fontWeight: '800' },
+  prDate: { width: 56, textAlign: 'right', fontSize: 13, color: colors.muted },
 }));

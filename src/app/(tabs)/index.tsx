@@ -12,6 +12,7 @@ import { allFoods, calculatePlan, foodDayKey, loadDay, loadProfile, todayKey, ty
 import { GLASS_ML, loadWater, setWater, WATER_GOAL } from '../../lib/water';
 import { average, dayStreak, lastWeek, shiftDay } from '../../lib/streaks';
 import { useUnits } from '../../lib/units';
+import * as haptics from '../../lib/haptics';
 import { formatTime } from '../../lib/reminders';
 import { formatMinutes, scoreColor, scoreLabel, sleepScore } from '../../lib/sleep';
 import { useApp } from '../../lib/store';
@@ -74,11 +75,14 @@ export default function TodayScreen() {
     <Screen title="Today" subtitle={subtitle} refreshing={refreshing} onRefresh={onRefresh} headerRight={<SettingsButton />}>
       <SyncNotice />
       <StreakRow week={week} />
+      <FocusCard profile={profile} foods={foods} log={log} glasses={water[foodDayKey()] ?? 0} now={now} />
       <FoodCard profile={profile} foods={foods} />
       <WaterCard
         glasses={water[foodDayKey()] ?? 0}
         onChange={async (n) => {
           const day = foodDayKey();
+          if (n === WATER_GOAL) haptics.success();
+          else haptics.tap();
           setWaterState((w) => ({ ...w, [day]: Math.max(0, n) }));
           await setWater(day, n);
         }}
@@ -105,6 +109,43 @@ function Tile({ icon, title, to, action, children }: { icon: string; title: stri
       </View>
       {children}
     </Pressable>
+  );
+}
+
+/** One or two plain sentences on what matters most right now, like a coach would say it. */
+function FocusCard({ profile, foods, log, glasses, now }: { profile: CalorieProfile | null | undefined; foods: FoodEntry[]; log: Record<string, LoggedSet[]>; glasses: number; now: Date }) {
+  const { sleep } = useApp();
+  if (profile === undefined) return null;
+  const tips: string[] = [];
+  const h = now.getHours();
+  const last = sleep[0];
+  if (last && last.night === todayKey()) {
+    const s = sleepScore(last, sleep).total;
+    if (s >= 85) tips.push(`Great sleep last night (${s}).`);
+    else if (s < 60) tips.push(`Short on sleep (${s}), so go easy and get to bed early tonight.`);
+  }
+  if (!profile || !profile.activity) {
+    tips.push('Answer the Cal Counter questions to get your calorie, protein and workout plan.');
+  } else {
+    const plan = calculatePlan(profile);
+    const eaten = Math.round(foods.reduce((t, f) => t + f.calories, 0));
+    const left = plan.dailyCalories - eaten;
+    const proteinLeft = Math.round(macroGoals(plan, profile).protein - sumMacros(foods).protein);
+    const day = buildWorkoutPlan(profile).days[now.getDay()];
+    const setsDone = day.exercises.reduce((n, e) => n + (log[e.name] ?? []).filter(isFilled).length, 0);
+    if (day.exercises.length && setsDone === 0) tips.push(`It's ${day.title.toLowerCase()} day.`);
+    if (eaten === 0 && h < 11) tips.push(`Start with breakfast: about ${Math.round((plan.dailyCalories * 0.25) / 10) * 10} cal with some protein.`);
+    else if (left < 0) tips.push(`You're ${(-left).toLocaleString()} cal over today, so keep the rest light.`);
+    else if (proteinLeft > 20) tips.push(`${left.toLocaleString()} cal and ${proteinLeft} g protein left: make protein the star of your next meal.`);
+    else if (eaten > 0) tips.push(`${left.toLocaleString()} cal left and protein is on track. Nice.`);
+  }
+  if (h >= 13 && glasses < Math.floor((WATER_GOAL * (h - 7)) / 15)) tips.push(`Only ${glasses} glass${glasses === 1 ? '' : 'es'} of water so far, so have one now.`);
+  if (!tips.length) return null;
+  return (
+    <View style={[card.box, styles.focus]}>
+      <Text style={card.heading}>✨ Today's focus</Text>
+      <Text style={styles.focusText}>{tips.slice(0, 3).join(' ')}</Text>
+    </View>
   );
 }
 
@@ -288,6 +329,7 @@ function WorkoutCard({
         <Text style={[styles.line, { marginTop: 12 }]}>
           👟 {steps.toLocaleString()} of {STEP_GOAL.toLocaleString()} steps
           {fitness?.exercise_min != null ? ` · ${fitness.exercise_min} min exercise` : ''}
+          {fitness?.active_cal != null ? ` · ${Math.round(fitness.active_cal).toLocaleString()} active cal` : ''}
         </Text>
         <Bar value={steps} max={STEP_GOAL} color="#5BBF7A" />
       </>
@@ -426,6 +468,8 @@ const styles = themed(() => StyleSheet.create({
   reminderNext: { backgroundColor: colors.highlight },
   reminderTime: { fontSize: 15, fontWeight: '700', color: colors.ink, width: 76 },
   reminderTitle: { flex: 1, fontSize: 14, color: colors.ink },
+  focus: { backgroundColor: colors.highlight, borderColor: colors.border },
+  focusText: { fontSize: 16, lineHeight: 23, color: colors.ink, fontWeight: '500' },
   streakRow: { flexDirection: 'row', gap: 10, marginBottom: 14 },
   streakChip: { flex: 1, backgroundColor: colors.card, borderRadius: 16, borderWidth: 1, borderColor: colors.line, paddingVertical: 12, paddingHorizontal: 14 },
   streakNum: { fontSize: 22, fontWeight: '800', color: colors.ink },
