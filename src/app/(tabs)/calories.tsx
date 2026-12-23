@@ -4,6 +4,7 @@ import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { BarcodeScanner } from '../../components/BarcodeScanner';
 import { ProfileForm } from '../../components/ProfileForm';
 import { SyncNotice } from '../../components/SyncNotice';
+import { UndoBar } from '../../components/UndoBar';
 import { MACRO_COLORS, MACRO_LABELS } from '../../components/MacroLine';
 import { card, colors, Screen } from '../../components/Screen';
 import {
@@ -44,6 +45,7 @@ export default function CaloriesScreen() {
   const [scanMeal, setScanMeal] = useState<MealId | null>(null);
   const [syncError, setSyncError] = useState<string | null>(null);
   const [yesterday, setYesterday] = useState<FoodEntry[]>([]);
+  const [removed, setRemoved] = useState<{ entry: FoodEntry; day: string } | null>(null);
   const { userEmail, syncTick } = useApp();
 
   // Reload on every visit (and after signing in) so foods added on another device show up.
@@ -111,7 +113,23 @@ export default function CaloriesScreen() {
   };
 
   return (
-    <Screen title="Cal Counter" subtitle={new Date().getHours() < FOOD_DAY_START ? `Today · late-night food counts until ${FOOD_DAY_START} AM` : 'Today'} pinned={<CalorieBar eaten={eaten} goal={plan.dailyCalories} macros={macrosEaten} macroGoal={macroGoal} />}>
+    <Screen title="Cal Counter" subtitle={new Date().getHours() < FOOD_DAY_START ? `Today · late-night food counts until ${FOOD_DAY_START} AM` : 'Today'} pinned={<CalorieBar eaten={eaten} goal={plan.dailyCalories} macros={macrosEaten} macroGoal={macroGoal} />}
+      overlay={
+        <UndoBar
+          message={removed ? `Removed ${removed.entry.name.split(' · ')[0]}` : null}
+          onDone={() => setRemoved(null)}
+          onUndo={() => {
+            if (!removed) return;
+            const back = removed.entry;
+            setRemoved(null);
+            // Put it back with a new id, so a sync can't mistake it for the deleted one.
+            if (removed.day === day && !foods.some((f) => f.id === back.id)) {
+              const { synced: _s, ...rest } = back;
+              updateFoods([...foods, { ...rest, id: newId() }]);
+            }
+          }}
+        />
+      }>
       <SyncNotice />
       {syncError ? (
         <View style={[card.box, { backgroundColor: colors.dangerBg }]}>
@@ -123,7 +141,11 @@ export default function CaloriesScreen() {
           key={m.id}
           meal={m}
           foods={foods.filter((f) => mealOf(f) === m.id)}
-          onRemove={(id) => updateFoods(foods.filter((x) => x.id !== id))}
+          onRemove={(id) => {
+            const entry = foods.find((x) => x.id === id);
+            if (entry) setRemoved({ entry, day });
+            updateFoods(foods.filter((x) => x.id !== id));
+          }}
           onScan={() => setScanMeal(m.id)}
           yesterday={yesterday.filter((f) => mealOf(f) === m.id)}
           onCopyYesterday={(items) => {
