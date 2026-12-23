@@ -57,8 +57,8 @@ export function addRecipe(list: GroceryList, r: LibraryRecipe, portion: number):
 
 // ---- Turning ingredient lines into things to buy ----
 
-export type Aisle = 'Produce' | 'Meat & fish' | 'Dairy & eggs' | 'Bread & grains' | 'Cans & jars' | 'Frozen' | 'Pantry & spices' | 'Other';
-export const AISLES: Aisle[] = ['Produce', 'Meat & fish', 'Dairy & eggs', 'Bread & grains', 'Cans & jars', 'Frozen', 'Pantry & spices', 'Other'];
+export type Aisle = 'Produce' | 'Meat & fish' | 'Dairy & eggs' | 'Plant-based & fridge' | 'Bread & grains' | 'Cans & jars' | 'Frozen' | 'Pantry & spices' | 'Other';
+export const AISLES: Aisle[] = ['Produce', 'Meat & fish', 'Dairy & eggs', 'Plant-based & fridge', 'Bread & grains', 'Cans & jars', 'Frozen', 'Pantry & spices', 'Other'];
 
 export type GroceryItem = {
   key: string;
@@ -157,7 +157,9 @@ export function aisleOf(name: string): Aisle {
   if (/\b(oil|powder|vinegar|seasoning|sauce|paste|spice|spray)$/.test(n) || has(n, ['peanut butter', 'almond butter', 'soy sauce', 'tamari', 'black pepper', 'black salt', 'sea salt', 'coconut flakes', 'pesto'])) return 'Pantry & spices';
   if (has(n, ['chicken', 'turkey', 'beef', 'sirloin', 'steak', 'pork', 'lamb', 'salmon', 'shrimp', 'cod', 'fish', 'sausage', 'bacon', 'ham\\b', 'crab', 'scallops'])) return 'Meat & fish';
   if (has(n, ['squash'])) return 'Produce';
-  if (has(n, ['eggs?$', 'egg whites', 'milk', 'yogurt', 'skyr', 'kefir', 'cheese', 'cheddar', 'feta', 'parmesan', 'mozzarella', 'ricotta', 'paneer', 'halloumi', 'queso', 'butter\\b', 'cottage', 'tzatziki', 'cream', 'tofu', 'tempeh', 'seitan', 'hummus', 'edamame', 'guacamole', 'kimchi', 'miso'])) return 'Dairy & eggs';
+  // Soy and almond milk, tofu and the like sit in the fridge, but they aren't dairy, so they get their own group.
+  if (has(n, ['(almond|soy|oat|rice|cashew|coconut|pea|plant|hemp) milk', 'dairy-free', 'vegan', 'tofu', 'tempeh', 'seitan', 'hummus', 'edamame', 'guacamole', 'kimchi', 'miso'])) return 'Plant-based & fridge';
+  if (has(n, ['eggs?$', 'egg whites', 'milk', 'yogurt', 'skyr', 'kefir', 'cheese', 'cheddar', 'feta', 'parmesan', 'mozzarella', 'ricotta', 'paneer', 'halloumi', 'queso', 'butter\\b', 'cottage', 'tzatziki', 'cream'])) return 'Dairy & eggs';
   if (has(n, ['bread', 'tortilla', 'pita', 'bagel', 'muffin', 'ciabatta', 'baguette', 'naan', 'oats', 'rice', 'quinoa', 'pasta', 'spaghetti', 'noodles', 'couscous', 'bulgur', 'farro', 'barley', 'polenta', 'cornmeal', 'gnocchi', 'crackers', 'granola', 'flour', 'bun', 'wrap', 'dough', 'popcorn'])) return 'Bread & grains';
   if (
     has(n, [

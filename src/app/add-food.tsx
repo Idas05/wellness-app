@@ -153,7 +153,8 @@ function QuickAdd({ visible, mealLabel, onClose, onAdd }: { visible: boolean; me
   const [name, setName] = useState('');
   const [cal, setCal] = useState('');
   const [mac, setMac] = useState({ protein: '', carbs: '', fat: '' });
-  const calories = parseInt(cal, 10);
+  // Labels sometimes say 12.5 cal; keep the decimal point so that isn't read as 125, then round.
+  const calories = Math.round(parseFloat(cal));
   const g = (t: string) => parseFloat(t) || 0;
   // Protein and carbs are 4 cal a gram and fat 9, so the grams can't add up to much more than the calories.
   const macroCal = Math.round(4 * g(mac.protein) + 4 * g(mac.carbs) + 9 * g(mac.fat));
@@ -177,10 +178,10 @@ function QuickAdd({ visible, mealLabel, onClose, onAdd }: { visible: boolean; me
           <TextInput value={name} onChangeText={setName} placeholder="What did you eat? (optional)" placeholderTextColor="#5B6680" style={[styles.input, { marginTop: 14 }]} />
           <TextInput
             value={cal}
-            onChangeText={(t) => setCal(t.replace(/[^0-9]/g, ''))}
+            onChangeText={(t) => setCal(decimalText(t))}
             placeholder="Calories"
             placeholderTextColor="#5B6680"
-            keyboardType="number-pad"
+            keyboardType="decimal-pad"
             style={[styles.input, { marginTop: 10 }]}
             onSubmitEditing={add}
           />

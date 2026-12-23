@@ -12,6 +12,7 @@ const AISLE_ICON: Record<string, string> = {
   Produce: '🥬',
   'Meat & fish': '🍗',
   'Dairy & eggs': '🥚',
+  'Plant-based & fridge': '🌱',
   'Bread & grains': '🍞',
   'Cans & jars': '🥫',
   Frozen: '🧊',

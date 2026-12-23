@@ -233,7 +233,7 @@ const BASE_RECIPES: LibraryRecipe[] = [
     steps: ['Chop the eggs and mix with yogurt and mustard.', 'Spread on bread with lettuce.'],
   },
   {
-    id: 'chicken-caesar-wrap', name: 'Chicken caesar wrap', meals: L, cal: 480, protein: 38, carbs: 45, fat: 16, mins: 10, meats: ['chicken'], contains: ['gluten', 'milk', 'egg', 'fish'],
+    id: 'chicken-caesar-wrap', name: 'Chicken caesar wrap', meals: L, cal: 480, protein: 38, carbs: 45, fat: 16, mins: 10, meats: ['chicken', 'fish'], contains: ['gluten', 'milk', 'egg', 'fish'],
     ingredients: ['115 g cooked chicken breast', '70 g flour tortilla', '95 g romaine, chopped', '5 g parmesan', '22 g light caesar dressing'],
     steps: ['Toss romaine with dressing and parmesan.', 'Add chicken, wrap tightly and slice.'],
   },
@@ -373,7 +373,7 @@ const BASE_RECIPES: LibraryRecipe[] = [
   },
   {
     id: 'boiled-eggs', name: 'Two hard-boiled eggs', meals: S, cal: 140, protein: 12, carbs: 1, fat: 10, mins: 12, meats: [], contains: ['egg'],
-    ingredients: ['2 eggs', 'Salt, pepper or everything seasoning'], steps: ['Boil 10 minutes, cool in ice water and peel. Keeps 5 days in the fridge.'],
+    ingredients: ['2 eggs', 'Salt and pepper'], steps: ['Boil 10 minutes, cool in ice water and peel. Keeps 5 days in the fridge.'],
   },
   {
     id: 'trail-mix', name: 'Almond trail mix', meals: S, cal: 180, protein: 5, carbs: 15, fat: 11, mins: 2, meats: [], contains: ['treenut', 'milk'],

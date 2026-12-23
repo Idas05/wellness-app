@@ -1,6 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useEffect, useState, useSyncExternalStore } from 'react';
-import { ActivityIndicator, Alert, Modal, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Alert, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { exportBody, exportFood, exportWorkouts } from '../lib/exportData';
 import { agoText, useLastSynced } from '../lib/lastSync';
 import { ALLERGENS, DIETS, loadPrefs as loadDietPrefs, savePrefs as saveDietPrefs, type DietPrefs } from '../lib/mealPrep';
@@ -12,6 +12,7 @@ import { TABS } from '../lib/tabs';
 import { ACCENTS, colors, setAccent, setThemeMode, themed, useAccent, useThemeMode, type ThemeMode } from '../lib/theme';
 import { fmtHeight, fmtW, setUnits, useUnits, type Units } from '../lib/units';
 import { ProfileForm } from './ProfileForm';
+import { AppSwitch } from './AppSwitch';
 
 // Open/closed lives outside the screens, so the sheet stays open while every screen redraws in the new colors.
 let open = false;
@@ -308,8 +309,7 @@ function TabsPage() {
                   >
                     <Ionicons name="chevron-down" size={18} color={colors.ink} />
                   </Pressable>
-                  <Switch value={shown} onValueChange={() => toggle(id)} trackColor={{ true: colors.accent, false: colors.border }}
-              thumbColor="#fff" accessibilityLabel={`Show ${tab.label}`} />
+                  <AppSwitch value={shown} onValueChange={() => toggle(id)} accessibilityLabel={`Show ${tab.label}`} />
                 </>
               ) : (
                 <Text style={styles.rowSub}>Always on</Text>
@@ -343,11 +343,9 @@ function NotificationsPage() {
               <Text style={styles.rowLabel}>{g.label}</Text>
               <Text style={styles.rowSub}>{g.hint}</Text>
             </View>
-            <Switch
+            <AppSwitch
               value={prefs.notify[g.id]}
               onValueChange={(v) => change((p) => ({ ...p, notify: { ...p.notify, [g.id]: v } }))}
-              trackColor={{ true: colors.accent, false: colors.border }}
-              thumbColor="#fff"
               accessibilityLabel={`${g.label} notifications`}
             />
           </View>
@@ -361,11 +359,9 @@ function NotificationsPage() {
             <Text style={styles.rowLabel}>Quiet hours</Text>
             <Text style={styles.rowSub}>No notifications during this time</Text>
           </View>
-          <Switch
+          <AppSwitch
             value={prefs.quiet.on}
             onValueChange={(v) => change((p) => ({ ...p, quiet: { ...p.quiet, on: v } }))}
-            trackColor={{ true: colors.accent, false: colors.border }}
-              thumbColor="#fff"
             accessibilityLabel="Quiet hours"
           />
         </View>
@@ -531,7 +527,7 @@ function ExportPage() {
     setNote(null);
     try {
       const n = await fn();
-      setNote(n ? `${name}: ${n.toLocaleString()} row${n === 1 ? '' : 's'} exported.` : `${name}: nothing logged yet.`);
+      setNote(n ? `${name}: ${n.toLocaleString()} row${n === 1 ? '' : 's'} exported.` : `${name}: nothing logged yet, so there was nothing to download.`);
     } catch (e) {
       setNote(e instanceof Error ? e.message : String(e));
     } finally {

@@ -20,7 +20,8 @@ export async function exportFood() {
       rows.push([day, MEALS.find((m) => m.id === mealOf(f))?.label, f.name, Math.round(f.calories), f.protein, f.carbs, f.fat]);
     }
   }
-  await exportCsv(`food-log-${todayKey()}.csv`, toCsv(rows));
+  // Nothing logged: say so instead of handing over a file that's only a header row.
+  if (rows.length > 1) await exportCsv(`food-log-${todayKey()}.csv`, toCsv(rows));
   return rows.length - 1;
 }
 
@@ -33,12 +34,12 @@ export async function exportBody() {
       return v === undefined ? undefined : m.unit === 'lb' ? showW(v) : showLen(v);
     })]);
   }
-  await exportCsv(`weight-and-measurements-${todayKey()}.csv`, toCsv(rows));
+  if (rows.length > 1) await exportCsv(`weight-and-measurements-${todayKey()}.csv`, toCsv(rows));
   return rows.length - 1;
 }
 
 export async function exportWorkouts() {
   const history = await loadHistory();
-  await exportCsv(`workout-progress-${todayKey()}.csv`, historyCsv(history ?? []));
+  if (history?.length) await exportCsv(`workout-progress-${todayKey()}.csv`, historyCsv(history));
   return history?.length ?? 0;
 }

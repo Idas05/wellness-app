@@ -40,6 +40,15 @@ export function ProfileForm({
   if (!sex) problems.push('sex');
   if (!(weightLb >= 69.9 && weightLb <= 600.1)) problems.push(`weight (${wRange})`);
   if (!(goalLb >= 69.9 && goalLb <= 600.1)) problems.push(`goal weight (${wRange})`);
+  else if (heightIn >= 48 && heightIn <= 90 && weightLb >= 69.9 && weightLb <= 600.1) {
+    // A goal has to be a weight that's safe for your height (BMI 16 to 35). Losing toward that range is always fine.
+    const lbAtBmi = (bmi: number) => (bmi * heightIn * heightIn) / 703;
+    const low = lbAtBmi(16);
+    const high = Math.max(lbAtBmi(35), weightLb);
+    if (goalLb < low - 0.1 || goalLb > high + 0.1) {
+      problems.push(`a goal weight that's safe for your height (${Math.ceil(showW(low))} to ${Math.floor(showW(high))} ${wUnit()})`);
+    }
+  }
   if (!activity) problems.push('daily activity');
   const ok = problems.length === 0;
 
