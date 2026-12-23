@@ -3,6 +3,7 @@ import { useCallback, useState } from 'react';
 import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { card, colors, Screen } from '../components/Screen';
 import { exportCsv } from '../lib/exportCsv';
+import { round1 } from '../lib/numbers';
 import { todayKey } from '../lib/nutrition';
 import { historyCsv, loadHistory, topWeight, volume, type HistoryEntry } from '../lib/workout';
 
@@ -84,12 +85,12 @@ export default function ProgressScreen() {
             const best = Math.max(...entries.map((e) => topWeight(e.sets)));
             const first = topWeight(entries[entries.length - 1].sets);
             const latest = topWeight(entries[0].sets);
-            const change = latest - first;
+            const change = round1(latest - first);
             return (
               <View key={name} style={card.box}>
                 <Text style={styles.exName}>{name}</Text>
                 <Text style={styles.muted}>
-                  Best {best} lb
+                  Best {round1(best)} lb
                   {entries.length > 1 ? `  ·  ${change >= 0 ? '+' : ''}${change} lb since ${shortDate(entries[entries.length - 1].date)}` : ''}
                 </Text>
 
@@ -103,7 +104,7 @@ export default function ProgressScreen() {
                   <View key={e.date + e.lockedAt} style={styles.tr}>
                     <Text style={[styles.td, styles.cDate]}>{shortDate(e.date)}</Text>
                     <Text style={[styles.td, styles.cSets]}>{e.sets.map((s) => `${s.weight || '–'}×${s.reps || '–'}`).join(', ')}</Text>
-                    <Text style={[styles.td, styles.cNum, { fontWeight: '700' }]}>{topWeight(e.sets)}</Text>
+                    <Text style={[styles.td, styles.cNum, { fontWeight: '700' }]}>{round1(topWeight(e.sets))}</Text>
                     <Text style={[styles.td, styles.cNum]}>{Math.round(volume(e.sets)).toLocaleString()}</Text>
                   </View>
                 ))}

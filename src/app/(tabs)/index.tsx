@@ -10,7 +10,7 @@ import { useApp } from '../../lib/store';
 type Filter = CategoryId | 'all';
 
 export default function RemindersScreen() {
-  const { reminders, permission, syncError, upsertReminder, removeReminder, userEmail, setAuthOpen, signOut, askPermission } = useApp();
+  const { reminders, permission, syncError, upsertReminder, removeReminder, userEmail, setAuthOpen, signOut, askPermission, unsyncedBeforeSignOut } = useApp();
   const [filter, setFilter] = useState<Filter>('all');
   const [editing, setEditing] = useState<Reminder | null>(null);
   const [editorOpen, setEditorOpen] = useState(false);
@@ -20,19 +20,34 @@ export default function RemindersScreen() {
     await upsertReminder(r);
   };
 
-  const remove = async (r: Reminder) => {
-    setEditorOpen(false);
-    await removeReminder(r);
+  const remove = (r: Reminder) => {
+    const what = `${formatTime(r.hour, r.minute)}${r.title ? ` · ${r.title}` : ''}`;
+    const go = async () => {
+      setEditorOpen(false);
+      await removeReminder(r);
+    };
+    if (Platform.OS === 'web') {
+      if (window.confirm(`Delete this reminder?\n\n${what}`)) go();
+    } else {
+      Alert.alert('Delete this reminder?', what, [
+        { text: 'Cancel', style: 'cancel' },
+        { text: 'Delete', style: 'destructive', onPress: go },
+      ]);
+    }
   };
 
-  const confirmSignOut = () => {
-    const msg = 'Your data stays in your account and comes back when you sign in again. It will be removed from this device.';
+  const confirmSignOut = async () => {
+    const left = await unsyncedBeforeSignOut().catch(() => [] as string[]);
+    const msg = left.length
+      ? `Some changes haven't reached your account yet (${left.join(', ')}), so signing out now would delete them. Check your connection and try again in a minute, or sign out anyway.`
+      : 'Your data stays in your account and comes back when you sign in again. It will be removed from this device.';
+    const action = left.length ? 'Sign out anyway' : 'Sign out';
     if (Platform.OS === 'web') {
       if (window.confirm(`Sign out?\n\n${msg}`)) signOut();
     } else {
       Alert.alert('Sign out?', msg, [
         { text: 'Cancel', style: 'cancel' },
-        { text: 'Sign out', style: 'destructive', onPress: () => signOut() },
+        { text: action, style: 'destructive', onPress: () => signOut() },
       ]);
     }
   };

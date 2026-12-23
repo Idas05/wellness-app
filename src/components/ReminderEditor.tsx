@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { CATEGORIES, type CategoryId } from '../lib/categories';
-import { ALL_DAYS, DAY_LABELS, formatTime, newId, type Reminder } from '../lib/reminders';
+import { ALL_DAYS, DAY_LABELS, newId, type Reminder } from '../lib/reminders';
 
 type Props = {
   visible: boolean;
@@ -80,7 +80,7 @@ export function ReminderEditor({ visible, initial, defaultCategory, onSave, onDe
             <Text style={styles.label}>Time</Text>
             <View style={styles.timeRow}>
               <Stepper label="Hour" onMinus={() => setHour((h) => (h + 23) % 24)} onPlus={() => setHour((h) => (h + 1) % 24)} />
-              <Text style={styles.time}>{formatTime(hour, minute)}</Text>
+              <TimeTyper hour={hour} minute={minute} onChange={(h, m) => (setHour(h), setMinute(m))} />
               <Stepper
                 label="Min"
                 onMinus={() => setMinute((m) => (m + 55) % 60)}
@@ -119,6 +119,69 @@ export function ReminderEditor({ visible, initial, defaultCategory, onSave, onDe
   );
 }
 
+/** Type the time straight in ("5" ":" "45"), and tap AM/PM, instead of stepping there with the arrows. */
+function TimeTyper({ hour, minute, onChange }: { hour: number; minute: number; onChange: (h: number, m: number) => void }) {
+  const h12 = hour % 12 === 0 ? 12 : hour % 12;
+  const pm = hour >= 12;
+  const [hText, setHText] = useState(String(h12));
+  const [mText, setMText] = useState(String(minute).padStart(2, '0'));
+  useEffect(() => setHText(String(h12)), [h12]);
+  useEffect(() => setMText(String(minute).padStart(2, '0')), [minute]);
+  const to24 = (h: number, isPm: boolean) => (h % 12) + (isPm ? 12 : 0);
+
+  return (
+    <View style={styles.typer}>
+      <View style={styles.typerRow}>
+        <TextInput
+          value={hText}
+          onChangeText={(t) => {
+            const v = t.replace(/[^0-9]/g, '').slice(0, 2);
+            setHText(v);
+            const n = parseInt(v, 10);
+            if (n >= 1 && n <= 12) onChange(to24(n, pm), minute);
+          }}
+          onBlur={() => setHText(String(h12))}
+          keyboardType="number-pad"
+          selectTextOnFocus
+          maxLength={2}
+          accessibilityLabel="Hour"
+          style={[styles.time, styles.timeInput]}
+        />
+        <Text style={styles.time}>:</Text>
+        <TextInput
+          value={mText}
+          onChangeText={(t) => {
+            const v = t.replace(/[^0-9]/g, '').slice(0, 2);
+            setMText(v);
+            const n = parseInt(v, 10);
+            if (v.length === 2 && n >= 0 && n <= 59) onChange(hour, n);
+          }}
+          onBlur={() => {
+            const n = parseInt(mText, 10);
+            if (n >= 0 && n <= 59) onChange(hour, n);
+            else setMText(String(minute).padStart(2, '0'));
+          }}
+          keyboardType="number-pad"
+          selectTextOnFocus
+          maxLength={2}
+          accessibilityLabel="Minute"
+          style={[styles.time, styles.timeInput]}
+        />
+      </View>
+      <View style={styles.ampm}>
+        {(['AM', 'PM'] as const).map((x) => {
+          const on = (x === 'PM') === pm;
+          return (
+            <Pressable key={x} onPress={() => onChange(to24(h12, x === 'PM'), minute)} style={[styles.ampmBtn, on && styles.dayOn]} accessibilityRole="radio" accessibilityState={{ selected: on }}>
+              <Text style={[styles.ampmText, on && { color: '#fff' }]}>{x}</Text>
+            </Pressable>
+          );
+        })}
+      </View>
+    </View>
+  );
+}
+
 function Stepper({ label, onMinus, onPlus }: { label: string; onMinus: () => void; onPlus: () => void }) {
   return (
     <View style={{ alignItems: 'center' }}>
@@ -152,6 +215,12 @@ const styles = StyleSheet.create({
   timeRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: '#151D30', borderRadius: 12, padding: 12 },
   time: { fontSize: 32, fontWeight: '700', color: '#EEF2FF' },
   stepBtn: { padding: 8 },
+  typer: { alignItems: 'center', gap: 8 },
+  typerRow: { flexDirection: 'row', alignItems: 'center' },
+  timeInput: { width: 58, textAlign: 'center', padding: 0, borderBottomWidth: 1, borderColor: '#24314D' },
+  ampm: { flexDirection: 'row', gap: 6 },
+  ampmBtn: { paddingVertical: 4, paddingHorizontal: 12, borderRadius: 999, borderWidth: 1, borderColor: '#24314D' },
+  ampmText: { fontSize: 13, fontWeight: '700', color: '#EEF2FF' },
   stepText: { fontSize: 18, color: '#EEF2FF' },
   stepLabel: { fontSize: 12, color: '#8C98B3' },
   days: { flexDirection: 'row', justifyContent: 'space-between' },

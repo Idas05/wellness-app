@@ -1,5 +1,5 @@
 import { router, useFocusEffect } from 'expo-router';
-import { useCallback, useState, type ReactNode } from 'react';
+import { useCallback, useRef, useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { BarcodeScanner } from '../../components/BarcodeScanner';
 import { SyncNotice } from '../../components/SyncNotice';
@@ -16,7 +16,8 @@ import {
   loadProfile,
   saveDay,
   saveProfile,
-  todayKey,
+  foodDayKey,
+  FOOD_DAY_START,
   type ActivityLevel,
   type CalorieProfile,
   type FoodEntry,
@@ -25,12 +26,15 @@ import {
 } from '../../lib/nutrition';
 import { macroGoals, roundMacros, sumMacros, type Macros } from '../../lib/macros';
 import { newId } from '../../lib/reminders';
+import { decimalText, digitsText } from '../../lib/numbers';
 import { useApp } from '../../lib/store';
+
+const MIN_LABEL: Record<Sex, string> = { male: '1,500 cal', female: '1,200 cal' };
 
 export default function CaloriesScreen() {
   const [profile, setProfile] = useState<CalorieProfile | null | undefined>(undefined);
   const [editing, setEditing] = useState(false);
-  const [day, setDay] = useState(todayKey());
+  const [day, setDay] = useState(foodDayKey());
   const [foods, setFoods] = useState<FoodEntry[]>([]);
   const [scanMeal, setScanMeal] = useState<MealId | null>(null);
   const [syncError, setSyncError] = useState<string | null>(null);
@@ -40,7 +44,7 @@ export default function CaloriesScreen() {
   // A new day starts with an empty bar.
   useFocusEffect(
     useCallback(() => {
-      const today = todayKey();
+      const today = foodDayKey();
       setDay(today);
       loadProfile().then(setProfile);
       loadDay(today).then((f) => {
@@ -48,6 +52,25 @@ export default function CaloriesScreen() {
         setSyncError(foodSyncError);
       });
     }, [userEmail, syncTick]),
+  );
+
+  // Left open overnight: when the food day changes, start the new day's bar without waiting for a tab switch.
+  const dayRef = useRef(day);
+  dayRef.current = day;
+  useFocusEffect(
+    useCallback(() => {
+      const timer = setInterval(() => {
+        const today = foodDayKey();
+        if (today === dayRef.current) return;
+        dayRef.current = today;
+        setDay(today);
+        loadDay(today).then((f) => {
+          setFoods(f);
+          setSyncError(foodSyncError);
+        });
+      }, 30_000);
+      return () => clearInterval(timer);
+    }, []),
   );
 
   if (profile === undefined) return <Screen title="Cal Counter">{null}</Screen>;
@@ -81,7 +104,7 @@ export default function CaloriesScreen() {
   };
 
   return (
-    <Screen title="Cal Counter" subtitle="Today" pinned={<CalorieBar eaten={eaten} goal={plan.dailyCalories} macros={macrosEaten} macroGoal={macroGoal} />}>
+    <Screen title="Cal Counter" subtitle={new Date().getHours() < FOOD_DAY_START ? `Today · late-night food counts until ${FOOD_DAY_START} AM` : 'Today'} pinned={<CalorieBar eaten={eaten} goal={plan.dailyCalories} macros={macrosEaten} macroGoal={macroGoal} />}>
       <SyncNotice />
       {syncError ? (
         <View style={[card.box, { backgroundColor: '#2A1418' }]}>
@@ -106,7 +129,7 @@ export default function CaloriesScreen() {
           setScanMeal(null);
           const entry: FoodEntry = { id: newId(), name, calories, ...(macros ? roundMacros(macros) : {}), at: new Date().toISOString(), meal };
           // If the page was left open past midnight, start the new day instead of adding to yesterday.
-          const today = todayKey();
+          const today = foodDayKey();
           if (today !== day) {
             const next = [...(await loadDay(today)), entry];
             setDay(today);
@@ -122,12 +145,21 @@ export default function CaloriesScreen() {
       <View style={card.box}>
         <Text style={card.heading}>Your plan</Text>
         <Text style={styles.body}>
-          {plan.goal === 'lose'
+          {plan.goal === 'lose' && plan.floored && plan.dailyCalories >= plan.maintenance
+            ? `Eat about ${plan.dailyCalories.toLocaleString()} calories a day and move more to go from ${profile.weightLb} to ${profile.goalWeightLb} lb.`
+            : plan.goal === 'lose'
             ? `Eat about ${plan.dailyCalories.toLocaleString()} calories a day to go from ${profile.weightLb} to ${profile.goalWeightLb} lb.`
             : plan.goal === 'gain'
               ? `Eat about ${plan.dailyCalories.toLocaleString()} calories a day to go from ${profile.weightLb} to ${profile.goalWeightLb} lb.`
               : `Eat about ${plan.dailyCalories.toLocaleString()} calories a day to stay at ${profile.weightLb} lb.`}
         </Text>
+        {plan.floored ? (
+          <Text style={styles.muted}>
+            {plan.dailyCalories >= plan.maintenance
+              ? `${MIN_LABEL[profile.sex]} is the least we suggest eating without a doctor's advice, and it's about what your body burns. To lose weight, add more daily movement, like walks and the workouts in Workout.`
+              : `${MIN_LABEL[profile.sex]} is the least we suggest eating without a doctor's advice, so the pace is slower than the usual 1 lb a week.`}
+          </Text>
+        ) : null}
         {plan.weeksToGoal ? (
           <Text style={styles.muted}>At this pace, you'd reach your goal in about {plan.weeksToGoal} weeks.</Text>
         ) : null}
@@ -265,15 +297,17 @@ function Questionnaire({
   const heightIn = num(feet) * 12 + (num(inches) || 0);
   const problems: string[] = [];
   if (!(num(age) >= 13 && num(age) <= 100)) problems.push('age (13 to 100)');
-  if (!(heightIn >= 48 && heightIn <= 90)) problems.push('height');
+  if (!(num(inches || '0') >= 0 && num(inches || '0') <= 11)) problems.push('inches (0 to 11)');
+  else if (!(heightIn >= 48 && heightIn <= 90)) problems.push('height (4 ft to 7 ft 6 in)');
   if (!sex) problems.push('sex');
-  if (!(num(weight) >= 70 && num(weight) <= 600)) problems.push('weight');
-  if (!(num(goal) >= 70 && num(goal) <= 600)) problems.push('goal weight');
+  if (!(num(weight) >= 70 && num(weight) <= 600)) problems.push('weight (70 to 600 lb)');
+  if (!(num(goal) >= 70 && num(goal) <= 600)) problems.push('goal weight (70 to 600 lb)');
   if (!activity) problems.push('daily activity');
   const ok = problems.length === 0;
 
-  const digits = (set: (s: string) => void, decimal = false) => (t: string) =>
-    set(t.replace(decimal ? /[^0-9.]/g : /[^0-9]/g, ''));
+  const digits = (set: (s: string) => void, decimal = false) => (t: string) => set(decimal ? decimalText(t) : digitsText(t));
+  // Only point out answers you've started on, so a blank form isn't a wall of red.
+  const touched = [age, feet, inches, weight, goal].some((x) => x !== '') || sex !== null || activity !== null;
 
   return (
     <View style={card.box}>
@@ -351,6 +385,7 @@ function Questionnaire({
       >
         <Text style={styles.buttonText}>Work out my calories</Text>
       </Pressable>
+      {!ok && touched ? <Text style={styles.problems}>Still needed: {problems.join(', ')}.</Text> : null}
       {onCancel && (
         <Pressable onPress={onCancel} style={{ padding: 12, alignItems: 'center' }}>
           <Text style={[styles.muted, { fontWeight: '600' }]}>Cancel</Text>
@@ -371,6 +406,7 @@ function Field({ label, children }: { label: string; children: ReactNode }) {
 
 const styles = StyleSheet.create({
   body: { fontSize: 16, color: colors.ink, lineHeight: 22 },
+  problems: { fontSize: 14, color: '#FCA5A5', marginTop: 10, textAlign: 'center', lineHeight: 20 },
   muted: { fontSize: 14, color: colors.muted, marginTop: 4 },
   small: { fontSize: 13, color: colors.muted, marginTop: 10, lineHeight: 18 },
   link: { color: '#60A5FA', fontWeight: '700', fontSize: 14, marginTop: 12 },

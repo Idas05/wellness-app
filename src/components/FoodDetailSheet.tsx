@@ -4,6 +4,10 @@ import { amountText, displayName, type FoodItem, type Serving } from '../lib/foo
 import { scaleMacros, type Macros } from '../lib/macros';
 import { MacroLine } from './MacroLine';
 import { colors } from './Screen';
+import { decimalText } from '../lib/numbers';
+
+const MAX_SERVINGS = 50;
+const MAX_GRAMS = 5000;
 
 export type PickedFood = { food: FoodItem; serving: Serving; qty: number; calories: number; amount: string; macros?: Macros };
 
@@ -28,7 +32,7 @@ export function FoodDetailSheet({
 
   useEffect(() => {
     setServingIdx(0);
-    setQtyText(food?.servings[0]?.label === '1 g' ? '100' : '1');
+    setQtyText(food?.startQty ? String(+food.startQty.toFixed(2)) : food?.servings[0]?.label === '1 g' ? '100' : '1');
   }, [food]);
 
   if (!food) return null;
@@ -36,6 +40,9 @@ export function FoodDetailSheet({
   const qty = parseFloat(qtyText) || 0;
   const calories = Math.round(serving.cal * qty);
   const macros = serving.m && scaleMacros(serving.m, qty);
+
+  // A typo like 99999 servings would log millions of calories.
+  const tooMuch = serving.label === '1 g' ? qty > MAX_GRAMS : qty > MAX_SERVINGS;
 
   const pickServing = (i: number) => {
     const next = food.servings[i];
@@ -82,7 +89,7 @@ export function FoodDetailSheet({
             </Pressable>
             <TextInput
               value={qtyText}
-              onChangeText={(t) => setQtyText(t.replace(/[^0-9.]/g, ''))}
+              onChangeText={(t) => setQtyText(decimalText(t))}
               keyboardType="decimal-pad"
               style={styles.qtyInput}
               accessibilityLabel={serving.label === '1 g' ? 'Grams' : 'Number of servings'}
@@ -93,10 +100,15 @@ export function FoodDetailSheet({
             </Pressable>
           </View>
 
+          {tooMuch ? (
+            <Text style={styles.tooMuch}>
+              That's a lot. Check the amount (up to {serving.label === '1 g' ? `${MAX_GRAMS.toLocaleString()} g` : `${MAX_SERVINGS} servings`}).
+            </Text>
+          ) : null}
           <Pressable
             onPress={() => onConfirm({ food, serving, qty, calories, amount: amountText(serving, qty), macros })}
-            disabled={qty <= 0}
-            style={[styles.button, qty <= 0 && { opacity: 0.4 }]}
+            disabled={qty <= 0 || tooMuch}
+            style={[styles.button, (qty <= 0 || tooMuch) && { opacity: 0.4 }]}
             accessibilityLabel={`${actionLabel}: ${displayName(food)}`}
           >
             <Text style={styles.buttonText}>{actionLabel}</Text>
@@ -116,6 +128,7 @@ export function FoodDetailSheet({
 }
 
 const styles = StyleSheet.create({
+  tooMuch: { color: '#FCA5A5', fontSize: 14, textAlign: 'center', marginTop: 10 },
   backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.65)', justifyContent: 'flex-end', alignItems: 'center' },
   sheet: { backgroundColor: '#0E1422', borderTopWidth: 1, borderColor: '#24314D', borderTopLeftRadius: 20, borderTopRightRadius: 20, padding: 20, paddingBottom: 32, width: '100%', maxWidth: 560 },
   title: { fontSize: 22, fontWeight: '800', color: colors.ink },

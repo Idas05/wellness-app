@@ -12,6 +12,8 @@ export type FoodItem = {
   brand?: string;
   servings: Serving[]; // first one is the default
   source: 'common' | 'online' | 'recent' | 'recipe';
+  /** How much to start the amount at, e.g. the 120 g you had last time. */
+  startQty?: number;
 };
 
 type Row = [name: string, per100g: number, servings: [label: string, grams: number][]];
@@ -349,7 +351,7 @@ export async function rememberFood(r: RecentFood): Promise<void> {
 
 export function recentToItem(r: RecentFood): FoodItem {
   const rest = (r.servings ?? []).filter((s) => s.label !== r.serving.label);
-  return { id: `recent-${slug(r.name)}`, name: r.name, brand: r.brand, servings: [r.serving, ...rest], source: 'recent' };
+  return { id: `recent-${slug(r.name)}`, name: r.name, brand: r.brand, servings: [r.serving, ...rest], source: 'recent', startQty: r.qty };
 }
 
 export function displayName(f: { name: string; brand?: string }) {

@@ -33,7 +33,7 @@ import {
   type DietPrefs,
   type Suggestion,
 } from '../../lib/mealPrep';
-import { calculatePlan, loadDay, loadProfile, MEALS, mealOf, recentFoodNames, saveDay, todayKey, type CalorieProfile, type FoodEntry, type MealId } from '../../lib/nutrition';
+import { calculatePlan, loadDay, loadProfile, MEALS, mealOf, recentFoodNames, saveDay, foodDayKey, type CalorieProfile, type FoodEntry, type MealId } from '../../lib/nutrition';
 import { RECIPE_LIBRARY } from '../../lib/recipeLibrary';
 import { newId } from '../../lib/reminders';
 
@@ -80,7 +80,7 @@ export default function MealPrepScreen() {
       setMeal(mealNow());
       loadPrefs().then(setPrefs);
       loadProfile().then(setProfile);
-      loadDay(todayKey()).then(setFoods);
+      loadDay(foodDayKey()).then(setFoods);
     }, []),
   );
 
@@ -90,7 +90,7 @@ export default function MealPrepScreen() {
     if (!syncTick) return;
     loadPrefs().then(setPrefs);
     loadProfile().then(setProfile);
-    loadDay(todayKey()).then(setFoods);
+    loadDay(foodDayKey()).then(setFoods);
   }, [syncTick]);
 
   const daily = profile ? calculatePlan(profile).dailyCalories : DEFAULT_DAILY;
@@ -174,17 +174,19 @@ export default function MealPrepScreen() {
   };
 
   const logIt = async (s: Suggestion) => {
-    const day = todayKey();
+    const day = foodDayKey();
     const current = await loadDay(day);
     const entry: FoodEntry = { id: newId(), name: `${s.recipe.name} · 1 serving`, calories: s.calories, protein: Math.round(s.recipe.protein * s.portion), carbs: Math.round(s.recipe.carbs * s.portion), fat: Math.round(s.recipe.fat * s.portion), at: new Date().toISOString(), meal };
     // The log updates, but the suggestions stay put until you come back, so the ✓ doesn't vanish.
     await saveDay(day, [...current, entry]);
     await markLogged(s.recipe.id);
     setLogged(s.recipe.id);
+    // The target and note update right away; the recipe cards stay put (see the effect above).
+    setFoods([...current, entry]);
   };
 
   const logOut = async (m: RestaurantMeal) => {
-    const day = todayKey();
+    const day = foodDayKey();
     const current = await loadDay(day);
     const entry: FoodEntry = { id: newId(), name: `${m.place} ${m.name}`, calories: m.cal, protein: m.protein, carbs: m.carbs, fat: m.fat, at: new Date().toISOString(), meal };
     await saveDay(day, [...current, entry]);
@@ -268,7 +270,9 @@ export default function MealPrepScreen() {
           <Text style={[styles.muted, { marginBottom: 10 }]}>
             {search.results.length
               ? `${search.results.length} recipe${search.results.length === 1 ? '' : 's'} for "${query.trim()}"${prefLabels.length ? ` that fit${search.results.length === 1 ? 's' : ''} your diet` : ''}, sized to your ${noun} target of about ${budget.recipeTarget.toLocaleString()} cal.`
-              : `No recipes for "${query.trim()}"${search.hidden ? ' fit your diet' : ''}. Try another word, like chicken, tacos or oats.`}
+              : search.hidden
+                ? `No recipes for "${query.trim()}" fit your diet. Try another word.`
+                : `No recipes for "${query.trim()}". Try another word, like tacos, salad or oats.`}
             {search.hidden ? ` ${search.hidden} more ${search.hidden === 1 ? 'was' : 'were'} hidden because of your restrictions (${prefLabels.join(', ')}).` : ''}
           </Text>
           {search.results.slice(0, searchShown).map((s) => (
