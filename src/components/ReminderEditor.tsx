@@ -80,7 +80,7 @@ export function ReminderEditor({ visible, initial, defaultCategory, onSave, onDe
             <Text style={styles.label}>Time</Text>
             <View style={styles.timeRow}>
               <Stepper label="Hour" onMinus={() => setHour((h) => (h + 23) % 24)} onPlus={() => setHour((h) => (h + 1) % 24)} />
-              <TimeTyper hour={hour} minute={minute} onChange={(h, m) => (setHour(h), setMinute(m))} />
+              <TimeTyper key={`${visible}-${initial?.id ?? 'new'}`} hour={hour} minute={minute} onChange={(h, m) => (setHour(h), setMinute(m))} />
               <Stepper
                 label="Min"
                 onMinus={() => setMinute((m) => (m + 55) % 60)}
@@ -138,7 +138,9 @@ function TimeTyper({ hour, minute, onChange }: { hour: number; minute: number; o
             const v = t.replace(/[^0-9]/g, '').slice(0, 2);
             setHText(v);
             const n = parseInt(v, 10);
+            // 1–12 keeps AM/PM; 0 and 13–23 are read as a 24-hour time.
             if (n >= 1 && n <= 12) onChange(to24(n, pm), minute);
+            else if (n === 0 || (n >= 13 && n <= 23)) onChange(n, minute);
           }}
           onBlur={() => setHText(String(h12))}
           keyboardType="number-pad"
@@ -154,12 +156,13 @@ function TimeTyper({ hour, minute, onChange }: { hour: number; minute: number; o
             const v = t.replace(/[^0-9]/g, '').slice(0, 2);
             setMText(v);
             const n = parseInt(v, 10);
-            if (v.length === 2 && n >= 0 && n <= 59) onChange(hour, n);
+            if (n >= 0 && n <= 59) onChange(hour, n);
           }}
           onBlur={() => {
             const n = parseInt(mText, 10);
-            if (n >= 0 && n <= 59) onChange(hour, n);
-            else setMText(String(minute).padStart(2, '0'));
+            const m = n >= 0 && n <= 59 ? n : minute;
+            onChange(hour, m);
+            setMText(String(m).padStart(2, '0'));
           }}
           keyboardType="number-pad"
           selectTextOnFocus
