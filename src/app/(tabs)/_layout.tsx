@@ -12,6 +12,7 @@ const TABS: Record<string, { label: string; icon: IconName; iconActive: IconName
   workout: { label: 'Workout', icon: 'barbell-outline', iconActive: 'barbell' },
   'meal-prep': { label: 'Meal Prep', icon: 'nutrition-outline', iconActive: 'nutrition' },
   'fitness-track': { label: 'Fitness Track', icon: 'pulse-outline', iconActive: 'pulse' },
+  looks: { label: 'Looks', icon: 'sparkles-outline', iconActive: 'sparkles' },
 };
 
 const BAR_MAX = 480;
@@ -81,6 +82,7 @@ export default function TabsLayout() {
       <Tabs.Screen name="workout" options={{ title: 'Workout' }} />
       <Tabs.Screen name="meal-prep" options={{ title: 'Meal Prep' }} />
       <Tabs.Screen name="fitness-track" options={{ title: 'Fitness Track' }} />
+      <Tabs.Screen name="looks" options={{ title: 'Looks' }} />
     </Tabs>
   );
 }
