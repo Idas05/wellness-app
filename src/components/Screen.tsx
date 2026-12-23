@@ -41,7 +41,8 @@ export function Screen({ title, subtitle, children, refreshing, onRefresh, overl
             </>
           )}
           {children}
-          <View style={{ height: 140 }} />
+          {/* Room for the tab bar, plus a floating bar (like the rest timer) when the page has one. */}
+          <View style={{ height: overlay ? 210 : 140 }} />
         </ScrollView>
       </KeyboardAvoidingView>
       {overlay}

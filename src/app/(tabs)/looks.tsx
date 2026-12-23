@@ -24,6 +24,7 @@ import {
 } from '../../lib/habits';
 import { DAY_LABELS } from '../../lib/reminders';
 import { useApp } from '../../lib/store';
+import * as haptics from '../../lib/haptics';
 import { accentAlpha, themed } from '../../lib/theme';
 
 const GREEN = '#22C55E';
@@ -66,6 +67,7 @@ export default function LooksScreen() {
   const doneCount = dueToday.filter((h) => done.has(`${today}|${h.id}`)).length;
 
   const toggle = async (h: Habit) => {
+    haptics.tap();
     lastEdit.current = Date.now();
     const on = !done.has(`${today}|${h.id}`);
     // Show the tick straight away, then save.

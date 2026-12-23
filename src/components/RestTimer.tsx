@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Platform, Pressable, StyleSheet, Text, Vibration, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors, themed } from '../lib/theme';
+import { success } from '../lib/haptics';
 
 /** "45–60 sec" → 60, "2 min" → 120. The top of the range, so you're fully rested. */
 export function restSeconds(rest: string): number {
@@ -29,7 +30,10 @@ export function RestTimer({ endsAt, total, onChange }: { endsAt: number | null; 
   const done = !!endsAt && left === 0;
   useEffect(() => {
     if (!done) return;
-    if (Platform.OS !== 'web') Vibration.vibrate([0, 300, 150, 300]);
+    if (Platform.OS !== 'web') {
+      success();
+      Vibration.vibrate([0, 300, 150, 300]);
+    }
     // Hide a few seconds after it reaches zero.
     const t = setTimeout(() => onChange(null), 6000);
     return () => clearTimeout(t);
