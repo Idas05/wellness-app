@@ -1,6 +1,6 @@
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Alert, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Alert, Platform, Pressable, StyleSheet, Text, TextInput, View, type TextInputProps } from 'react-native';
 import { card, colors, Screen } from '../../components/Screen';
 import { useApp } from '../../lib/store';
 import { SyncNotice } from '../../components/SyncNotice';
@@ -24,6 +24,7 @@ import {
 import { decimalText, digitsText } from '../../lib/numbers';
 import { daysSinceLast, loadEntries, series, type BodyEntry } from '../../lib/body';
 import { themed } from '../../lib/theme';
+import { showW, showWText, toLbText, wUnit } from '../../lib/units';
 
 export default function WorkoutScreen() {
   const [profile, setProfile] = useState<CalorieProfile | null | undefined>(undefined);
@@ -259,11 +260,11 @@ function BodyCard({ entries, today }: { entries: BodyEntry[]; today: string }) {
       <Text style={card.heading}>Body progress</Text>
       {latest ? (
         <View style={styles.cardioRow}>
-          <Text style={styles.cardioMin}>{r(latest.value)}</Text>
-          <Text style={styles.cardioUnit}>lb</Text>
+          <Text style={styles.cardioMin}>{showW(latest.value)}</Text>
+          <Text style={styles.cardioUnit}>{wUnit()}</Text>
           {change !== null ? (
             <Text style={[styles.cardioWhat, { color: colors.muted, fontSize: 15 }]}>
-              {change === 0 ? 'no change' : `${change > 0 ? '+' : '−'}${r(Math.abs(change))} lb`} since {shortDate(weights[0].date)}
+              {change === 0 ? 'no change' : `${change > 0 ? '+' : '−'}${showW(Math.abs(change))} ${wUnit()}`} since {shortDate(weights[0].date)}
             </Text>
           ) : null}
         </View>
@@ -284,10 +285,28 @@ function BodyCard({ entries, today }: { entries: BodyEntry[]; today: string }) {
   );
 }
 
+/** Shows a weight saved in pounds in your units, and saves what you type back in pounds. */
+function WeightInput({ lbText, onChangeLb, ...rest }: { lbText: string; onChangeLb: (lb: string) => void } & Omit<TextInputProps, 'value' | 'onChangeText'>) {
+  // Keep what you typed (like "22.") as is while typing; only the saved value is converted.
+  const [typed, setTyped] = useState(() => showWText(lbText));
+  const shown = toLbText(typed) === lbText ? typed : showWText(lbText);
+  return (
+    <TextInput
+      {...rest}
+      value={shown}
+      onChangeText={(t) => {
+        const clean = decimalText(t);
+        setTyped(clean);
+        onChangeLb(toLbText(clean));
+      }}
+    />
+  );
+}
+
 function summary(sets: LoggedSet[]): string {
   return sets
     .filter(isFilled)
-    .map((s) => `${s.weight || '–'}×${s.reps || '–'}`)
+    .map((s) => `${showWText(s.weight) || '–'}×${s.reps || '–'}`)
     .join(', ');
 }
 
@@ -325,8 +344,8 @@ function ExerciseRow({
   const doneCount = rows.filter(isFilled).length;
 
   const edit = (i: number, field: keyof LoggedSet, value: string) => {
-    // Weight can have a decimal (22.5 lb); reps are whole numbers.
-    const clean = field === 'reps' ? digitsText(value) : decimalText(value);
+    // Weight can have a decimal (22.5 lb) and arrives already cleaned and in pounds; reps are whole numbers.
+    const clean = field === 'reps' ? digitsText(value) : value;
     const next = rows.map((r, j) => (j === i ? { ...r, [field]: clean } : r));
     onChange(next);
   };
@@ -360,17 +379,17 @@ function ExerciseRow({
         <View style={styles.logBox}>
           <View style={styles.logHead}>
             <Text style={[styles.logLabel, { width: 44 }]}>Set</Text>
-            <Text style={[styles.logLabel, { flex: 1 }]}>Weight (lb)</Text>
+            <Text style={[styles.logLabel, { flex: 1 }]}>Weight ({wUnit()})</Text>
             <Text style={[styles.logLabel, { flex: 1 }]}>Reps</Text>
           </View>
           {shownRows.map((r, i) => (
             <View key={i} style={styles.logRow}>
               <Text style={styles.setNum}>{i + 1}</Text>
-              <TextInput
-                value={r.weight}
-                onChangeText={(t) => edit(i, 'weight', t)}
+              <WeightInput
+                lbText={r.weight}
+                onChangeLb={(t) => edit(i, 'weight', t)}
                 editable={!locked}
-                placeholder={last?.sets[i]?.weight || 'lb'}
+                placeholder={last?.sets[i]?.weight ? showWText(last?.sets[i]?.weight ?? '') : wUnit()}
                 placeholderTextColor="#5B6680"
                 keyboardType="decimal-pad"
                 accessibilityLabel={`Set ${i + 1} weight`}

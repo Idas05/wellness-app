@@ -7,6 +7,7 @@ import { round1 } from '../lib/numbers';
 import { todayKey } from '../lib/nutrition';
 import { historyCsv, loadHistory, topWeight, volume, type HistoryEntry } from '../lib/workout';
 import { themed } from '../lib/theme';
+import { showW, showWText, wUnit } from '../lib/units';
 
 function shortDate(d: string): string {
   const [y, m, day] = d.split('-').map(Number);
@@ -86,27 +87,27 @@ export default function ProgressScreen() {
             const best = Math.max(...entries.map((e) => topWeight(e.sets)));
             const first = topWeight(entries[entries.length - 1].sets);
             const latest = topWeight(entries[0].sets);
-            const change = round1(latest - first);
+            const change = showW(latest) - showW(first);
             return (
               <View key={name} style={card.box}>
                 <Text style={styles.exName}>{name}</Text>
                 <Text style={styles.muted}>
-                  Best {round1(best)} lb
-                  {entries.length > 1 ? `  ·  ${change >= 0 ? '+' : ''}${change} lb since ${shortDate(entries[entries.length - 1].date)}` : ''}
+                  Best {showW(best)} {wUnit()}
+                  {entries.length > 1 ? `  ·  ${change >= 0 ? '+' : ''}${round1(change)} ${wUnit()} since ${shortDate(entries[entries.length - 1].date)}` : ''}
                 </Text>
 
                 <View style={[styles.tr, styles.th]}>
                   <Text style={[styles.thText, styles.cDate]}>Date</Text>
-                  <Text style={[styles.thText, styles.cSets]}>Sets (lb × reps)</Text>
+                  <Text style={[styles.thText, styles.cSets]}>Sets ({wUnit()} × reps)</Text>
                   <Text style={[styles.thText, styles.cNum]}>Top</Text>
                   <Text style={[styles.thText, styles.cNum]}>Volume</Text>
                 </View>
                 {entries.map((e) => (
                   <View key={e.date + e.lockedAt} style={styles.tr}>
                     <Text style={[styles.td, styles.cDate]}>{shortDate(e.date)}</Text>
-                    <Text style={[styles.td, styles.cSets]}>{e.sets.map((s) => `${s.weight || '–'}×${s.reps || '–'}`).join(', ')}</Text>
-                    <Text style={[styles.td, styles.cNum, { fontWeight: '700' }]}>{round1(topWeight(e.sets))}</Text>
-                    <Text style={[styles.td, styles.cNum]}>{Math.round(volume(e.sets)).toLocaleString()}</Text>
+                    <Text style={[styles.td, styles.cSets]}>{e.sets.map((s) => `${showWText(s.weight) || '–'}×${s.reps || '–'}`).join(', ')}</Text>
+                    <Text style={[styles.td, styles.cNum, { fontWeight: '700' }]}>{showW(topWeight(e.sets))}</Text>
+                    <Text style={[styles.td, styles.cNum]}>{Math.round(showW(volume(e.sets))).toLocaleString()}</Text>
                   </View>
                 ))}
               </View>

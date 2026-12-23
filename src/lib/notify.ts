@@ -2,6 +2,7 @@
 // so they fire even when the app is closed and cost nothing.
 import * as Notifications from 'expo-notifications';
 import { getCategory } from './categories';
+import { mayNotify } from './prefs';
 import type { Reminder } from './reminders';
 
 Notifications.setNotificationHandler({
@@ -37,7 +38,8 @@ export async function cancelReminder(reminder: Reminder): Promise<void> {
 /** Cancels any old notifications for this reminder and schedules new ones. Returns their ids. */
 export async function scheduleReminder(reminder: Reminder): Promise<string[]> {
   await cancelReminder(reminder);
-  if (!reminder.enabled || reminder.days.length === 0) return [];
+  // Settings can turn a section off or hold notifications during quiet hours.
+  if (!reminder.enabled || reminder.days.length === 0 || !mayNotify(reminder)) return [];
 
   const cat = getCategory(reminder.category);
   const content = {

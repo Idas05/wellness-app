@@ -1,5 +1,6 @@
 import { localLoad, syncedLoad, syncedSave } from './cloudKv';
 import type { CalorieProfile } from './nutrition';
+import { fmtW, showW, showWText, wUnit } from './units';
 
 export type Goal = 'lose' | 'gain' | 'maintain';
 export type Exercise = { name: string; sets: string; note?: string };
@@ -158,10 +159,10 @@ export function buildWorkoutPlan(p: CalorieProfile): WorkoutPlan {
 
   const summary =
     goal === 'lose'
-      ? `Built to lose ${poundsToGo} lb, from ${p.weightLb} to ${p.goalWeightLb} lb, while keeping your muscle.`
+      ? `Built to lose ${fmtW(Math.abs(p.goalWeightLb - p.weightLb))}, from ${fmtW(p.weightLb)} to ${fmtW(p.goalWeightLb)}, while keeping your muscle.`
       : goal === 'gain'
-        ? `Built to gain ${poundsToGo} lb, from ${p.weightLb} to ${p.goalWeightLb} lb, mostly as muscle.`
-        : `Built to stay at ${p.weightLb} lb and get stronger.`;
+        ? `Built to gain ${fmtW(Math.abs(p.goalWeightLb - p.weightLb))}, from ${fmtW(p.weightLb)} to ${fmtW(p.goalWeightLb)}, mostly as muscle.`
+        : `Built to stay at ${fmtW(p.weightLb)} and get stronger.`;
 
   return {
     goal,
@@ -256,11 +257,12 @@ export function historyCsv(history: HistoryEntry[]): string {
     const s = String(v);
     return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
   };
-  const rows = [['Date', 'Day', 'Exercise', 'Set', 'Weight (lb)', 'Reps', 'Volume (lb)']];
+  const u = wUnit();
+  const rows = [['Date', 'Day', 'Exercise', 'Set', `Weight (${u})`, 'Reps', `Volume (${u})`]];
   const sorted = [...history].sort((a, b) => a.date.localeCompare(b.date) || a.lockedAt.localeCompare(b.lockedAt));
   for (const h of sorted) {
     h.sets.forEach((s, i) => {
-      rows.push([h.date, h.day, h.exercise, String(i + 1), s.weight, s.reps, String(Math.round(num(s.weight) * num(s.reps)))]);
+      rows.push([h.date, h.day, h.exercise, String(i + 1), showWText(s.weight), s.reps, String(Math.round(showW(num(s.weight) * num(s.reps))))]);
     });
   }
   return rows.map((r) => r.map(cell).join(',')).join('\n') + '\n';

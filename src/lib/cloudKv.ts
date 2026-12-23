@@ -1,4 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { noteSynced } from './lastSync';
 import { supabase } from './supabase';
 
 /**
@@ -55,6 +56,7 @@ export async function syncedLoad<T>(key: string, fallback: T, merge: (local: T, 
     const { data, error } = await supabase!.from('user_data').select('value, updated_at').eq('key', key).maybeSingle();
     if (error) throw error;
     cloudSyncError = null;
+    noteSynced();
     const now = new Date().toISOString();
     const markSynced = (at: string) => AsyncStorage.setItem(syncedKey(key), at);
 
@@ -122,6 +124,7 @@ export async function syncedSave<T>(key: string, value: T): Promise<void> {
         await push(key, value, at);
         await AsyncStorage.setItem(syncedKey(key), at);
         cloudSyncError = null;
+        noteSynced();
       } catch (e) {
         // The newer local stamp means the next load uploads it.
         report(e);

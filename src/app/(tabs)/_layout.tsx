@@ -2,20 +2,10 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { Tabs, type BottomTabBarProps } from 'expo-router/js-tabs';
 import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { usePrefs, type TabId } from '../../lib/prefs';
+import { TABS } from '../../lib/tabs';
 import { colors, themed } from '../../lib/theme';
 
-type IconName = keyof typeof Ionicons.glyphMap;
-
-const TABS: Record<string, { label: string; icon: IconName; iconActive: IconName }> = {
-  index: { label: 'Today', icon: 'home-outline', iconActive: 'home' },
-  reminders: { label: 'Reminders', icon: 'notifications-outline', iconActive: 'notifications' },
-  sleep: { label: 'Sleep', icon: 'moon-outline', iconActive: 'moon' },
-  calories: { label: 'Cal Counter', icon: 'restaurant-outline', iconActive: 'restaurant' },
-  workout: { label: 'Workout', icon: 'barbell-outline', iconActive: 'barbell' },
-  'meal-prep': { label: 'Meal Prep', icon: 'nutrition-outline', iconActive: 'nutrition' },
-  'fitness-track': { label: 'Fitness Track', icon: 'pulse-outline', iconActive: 'pulse' },
-  looks: { label: 'Looks', icon: 'sparkles-outline', iconActive: 'sparkles' },
-};
 
 const BAR_MAX = 480;
 const BAR_SIDE = 10; // gap to the screen edge on each side
@@ -34,12 +24,18 @@ function tabWidths(screenWidth: number, count: number) {
 function PillTabBar({ state, emitter, navigateToTab }: BottomTabBarProps) {
   const insets = useSafeAreaInsets();
   const { width: screenWidth } = useWindowDimensions();
-  const count = state.routes.filter((r) => TABS[r.name]).length;
+  const prefs = usePrefs();
+  // Your order and hidden tabs from Settings. The open tab always shows, even if hidden.
+  const routes = prefs.tabOrder
+    .map((name) => state.routes.findIndex((r) => r.name === name))
+    .filter((i) => i >= 0 && TABS[state.routes[i].name] && (i === state.index || !prefs.hiddenTabs.includes(state.routes[i].name as TabId)));
+  const count = routes.length;
   const widths = tabWidths(screenWidth, count);
   return (
     <View pointerEvents="box-none" style={[styles.wrap, { bottom: Math.max(insets.bottom, 12) }]}>
       <View style={styles.bar}>
-        {state.routes.map((route, i) => {
+        {routes.map((i) => {
+          const route = state.routes[i];
           const tab = TABS[route.name];
           if (!tab) return null;
           const focused = state.index === i;
@@ -108,6 +104,6 @@ const styles = themed(() => StyleSheet.create({
     elevation: 10,
   },
   item: { alignItems: 'center', justifyContent: 'center', height: 48, borderRadius: 999, overflow: 'hidden' },
-  itemActive: { flexDirection: 'row', gap: 6, paddingHorizontal: 10, backgroundColor: '#3B82F6' },
+  itemActive: { flexDirection: 'row', gap: 6, paddingHorizontal: 10, backgroundColor: colors.accent },
   label: { flexShrink: 1, color: '#fff', fontSize: 13, fontWeight: '700' },
 }));

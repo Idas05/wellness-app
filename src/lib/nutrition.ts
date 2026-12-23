@@ -272,6 +272,38 @@ async function loadLog(): Promise<Log> {
   }
 }
 
+/** Every logged food, by day: from your account when signed in (with this device's filled in), otherwise this device. */
+export async function allFoods(): Promise<Log> {
+  const log = await loadLog();
+  if (!(await signedIn())) return log;
+  try {
+    const { data, error } = await supabase!.from('food_entries').select('*').order('day');
+    if (error) throw error;
+    const out: Log = {};
+    for (const r of (data ?? []) as Record<string, unknown>[]) {
+      const day = String(r.day);
+      (out[day] ??= []).push({
+        id: String(r.id),
+        name: String(r.name ?? ''),
+        calories: Number(r.calories) || 0,
+        at: String(r.at),
+        meal: (r.meal as MealId | null) ?? undefined,
+        protein: r.protein == null ? undefined : Number(r.protein),
+        fat: r.fat == null ? undefined : Number(r.fat),
+        carbs: r.carbs == null ? undefined : Number(r.carbs),
+      });
+    }
+    for (const [day, entries] of Object.entries(log)) {
+      const have = new Set((out[day] ?? []).map((f) => f.id));
+      const missing = entries.filter((f) => !have.has(f.id));
+      if (missing.length) out[day] = [...(out[day] ?? []), ...missing];
+    }
+    return out;
+  } catch {
+    return log;
+  }
+}
+
 /** Names of foods logged on this device in the last `days` days, today included. */
 export async function recentFoodNames(days: number): Promise<string[]> {
   const log = await loadLog();

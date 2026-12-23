@@ -7,6 +7,7 @@ import { openedFromReset, supabase } from './supabase';
 import { fetchNights, type SleepNight } from './sleep';
 import { deleteRemote, fetchRemote, mergeAfterSignIn, pushRemote } from './sync';
 import { flushUploads, unsyncedKeys } from './cloudKv';
+import { noteSynced } from './lastSync';
 import { loadDay, todayKey, unsyncedFoodCount } from './nutrition';
 
 // What each stored key is, in words, for the sign-out warning.
@@ -40,6 +41,13 @@ type AppState_ = {
   /** Uploads anything waiting, then names what still isn't in your account (signing out would delete it). */
   unsyncedBeforeSignOut: () => Promise<string[]>;
   askPermission: () => Promise<void>;
+  /** Tells every tab to reload its data, e.g. after Settings changed your profile. */
+  refreshAll: () => void;
+  /** Deletes your account and everything in it, then clears this device. */
+  deleteAccount: () => Promise<void>;
+  /** Schedules every reminder's notifications again, after the notification settings change. */
+  rescheduleNotifications: () => Promise<void>;
+
   /** Goes up whenever the other device may have changed something; tabs reload their data when it does. */
   syncTick: number;
 };
@@ -86,7 +94,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const refresh = useCallback(async () => {
     try {
       const remote = await fetchRemote();
-      if (remote) await applySynced(remote);
+      if (remote) {
+        await applySynced(remote);
+        noteSynced();
+      }
     } catch (e) {
       setSyncError(message(e));
     }
@@ -221,6 +232,20 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setSyncError(null);
   };
 
+  const deleteAccount = async () => {
+    if (!supabase) throw new Error('The app isn’t connected to an account server.');
+    const { error } = await supabase.rpc('delete_my_account');
+    if (error) {
+      throw new Error(
+        /delete_my_account|schema cache|function/i.test(error.message)
+          ? 'Deleting accounts isn’t turned on yet. Run supabase/delete-account.sql in Supabase once, then try again.'
+          : error.message,
+      );
+    }
+    // The account is gone; clear this device like a sign-out.
+    await signOut().catch(() => {});
+  };
+
   const askPermission = async () => {
     setPermission(await requestPermission().catch(() => false));
   };
@@ -250,6 +275,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
         signOut,
         unsyncedBeforeSignOut,
         askPermission,
+        rescheduleNotifications: () => applySynced(latest.current),
+        deleteAccount,
+        refreshAll: () => setSyncTick((t) => t + 1),
         syncTick,
       }}
     >
