@@ -59,6 +59,8 @@ export default function WorkoutScreen() {
     useCallback(() => {
       const d = todayKey();
       setDate(d);
+      // The tab stays open in the background, so a visit after midnight should land on the new day's plan.
+      setSelected(new Date().getDay());
       loadProfile().then(setProfile);
       loadWorkoutDay(d).then(setLog);
       loadSwaps(d).then(setSwaps);
