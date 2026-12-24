@@ -175,7 +175,8 @@ export default function WorkoutScreen() {
 
   const plan = buildWorkoutPlan(profile);
   const day = plan.days[selected];
-  const exercises = applySwaps(day.exercises, swaps);
+  // Swaps are saved for today only, so other days of the week show their own plan.
+  const exercises = selected === today ? applySwaps(day.exercises, swaps) : day.exercises;
 
   return (
     <Screen
