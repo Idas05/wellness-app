@@ -426,6 +426,7 @@ function ExerciseRow({
       >
         <View style={{ flex: 1, minWidth: 0 }}>
           <Text style={styles.exName}>{exercise.name}</Text>
+          {exercise.hits ? <Text style={styles.hits}>Hits: {exercise.hits}</Text> : null}
           {exercise.note ? <Text style={styles.note}>{exercise.note}</Text> : null}
           {locked && !open ? (
             <Text style={styles.logged}>Set in stone: {summary(rows)}</Text>
@@ -585,6 +586,7 @@ const styles = themed(() => StyleSheet.create({
   smallBtnText: { fontSize: 14, fontWeight: '700', color: colors.ink },
   exName: { fontSize: 16, fontWeight: '700', color: colors.link },
   note: { fontSize: 13, color: colors.muted, marginTop: 2 },
+  hits: { fontSize: 13, fontWeight: '600', color: colors.ink, marginTop: 2 },
   sets: { fontSize: 15, fontWeight: '700', color: colors.ink },
   cardio: { backgroundColor: colors.highlight },
   cardioRow: { flexDirection: 'row', alignItems: 'baseline', gap: 6 },
