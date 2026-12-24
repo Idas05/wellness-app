@@ -12,6 +12,7 @@ import {
   DIETS,
   loadPrefs,
   matchRecipes,
+  plateTarget,
   cutoffLabel,
   MEAL_CUTOFF,
   mealBudget,
@@ -107,11 +108,13 @@ export default function MealPrepScreen() {
   const noun = meal === 'snack' ? 'snack' : mealLabel.toLowerCase();
   const nounOf = (m: MealId) => (m === 'snack' ? 'snacks' : MEALS.find((x) => x.id === m)!.label.toLowerCase());
 
-  const matches = useMemo(() => (prefs ? matchRecipes(RECIPE_LIBRARY, meal, budget.recipeTarget, prefs) : []), [prefs, meal, budget.recipeTarget]);
+  // Sized down when the target is more than the recipes can reach, so the list is never empty.
+  const plate = useMemo(() => (prefs ? plateTarget(RECIPE_LIBRARY, meal, budget.recipeTarget, prefs) : budget.recipeTarget), [prefs, meal, budget.recipeTarget]);
+  const matches = useMemo(() => (prefs ? matchRecipes(RECIPE_LIBRARY, meal, plate, prefs) : []), [prefs, meal, plate]);
 
   const search = useMemo(
-    () => (prefs && query.trim() ? searchRecipes(RECIPE_LIBRARY, query, budget.recipeTarget, prefs) : null),
-    [prefs, query, budget.recipeTarget],
+    () => (prefs && query.trim() ? searchRecipes(RECIPE_LIBRARY, query, plate, prefs) : null),
+    [prefs, query, plate],
   );
   useEffect(() => setSearchShown(SEARCH_PAGE), [query]);
 
@@ -289,7 +292,7 @@ export default function MealPrepScreen() {
         <>
           <Text style={[styles.muted, { marginBottom: 10 }]}>
             {search.results.length
-              ? `${search.results.length} recipe${search.results.length === 1 ? '' : 's'} for "${query.trim()}"${prefLabels.length ? ` that fit${search.results.length === 1 ? 's' : ''} your diet` : ''}, sized to your ${noun} target of about ${budget.recipeTarget.toLocaleString()} cal.`
+              ? `${search.results.length} recipe${search.results.length === 1 ? '' : 's'} for "${query.trim()}"${prefLabels.length ? ` that fit${search.results.length === 1 ? 's' : ''} your diet` : ''}, sized to your ${noun} target of about ${plate.toLocaleString()} cal.`
               : search.hidden
                 ? `No recipes for "${query.trim()}" fit your diet. Try another word.`
                 : `No recipes for "${query.trim()}". Try another word, like tacos, salad or oats.`}
@@ -322,9 +325,9 @@ export default function MealPrepScreen() {
         <Text style={styles.body}>
           {mealNote(budget, meal, noun, daily, nounOf)}
         </Text>
-        {budget.recipeTarget < budget.target ? (
+        {plate < budget.target ? (
           <Text style={[styles.body, { marginTop: 6 }]}>
-            That's more than one plate, so these recipes are about {budget.recipeTarget.toLocaleString()} cal. Add a snack or a side for the rest.
+            That's more than one plate, so these recipes are about {plate.toLocaleString()} cal. Add a snack or a side for the rest.
           </Text>
         ) : null}
         {!profile ? (
@@ -343,7 +346,7 @@ export default function MealPrepScreen() {
       {shown.length === 0 ? (
         <View style={card.box}>
           <Text style={styles.body}>
-            No {noun} recipes match all of your restrictions at {budget.recipeTarget.toLocaleString()} cal. Try another meal, or edit your restrictions.
+            No {noun} recipes match all of your restrictions at {plate.toLocaleString()} cal. Try another meal, or edit your restrictions.
           </Text>
         </View>
       ) : (

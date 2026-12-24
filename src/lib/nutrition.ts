@@ -24,6 +24,10 @@ export type CalorieProfile = {
   weightLb: number;
   goalWeightLb: number;
   activity?: ActivityLevel; // older saved profiles don't have it; treated as light
+  /** Calories added to (or taken off) the formula's target by a weekly check-in, when your weight wasn't moving as planned. */
+  calorieAdjust?: number;
+  /** YYYY-MM-DD of the last check-in change. */
+  adjustedOn?: string;
 };
 
 export const MEALS = [
@@ -69,6 +73,8 @@ export type Plan = {
   weeksToGoal: number | null;
   /** Losing weight, but the usual cut would go below the safe minimum, so the plan stops at that minimum. */
   floored?: boolean;
+  /** How far a weekly check-in moved the target from the formula (calories, + or −). */
+  adjusted?: number;
 };
 
 const LOSE_PER_DAY = 500; // about 1 lb a week
@@ -77,6 +83,24 @@ const MIN_CALORIES: Record<Sex, number> = { male: 1500, female: 1200 };
 
 /** Mifflin-St Jeor resting burn, times the activity factor, adjusted for the goal. */
 export function calculatePlan(p: CalorieProfile): Plan {
+  const base = formulaPlan(p);
+  const adjust = p.calorieAdjust ?? 0;
+  if (!adjust) return base;
+  // Check-in changes move the target, but never below the safe minimum.
+  const daily = Math.max(base.dailyCalories + adjust, MIN_CALORIES[p.sex]);
+  const diff = p.goalWeightLb - p.weightLb;
+  const perWeekLb = (Math.abs(daily - base.maintenance) * 7) / 3500;
+  const heading = base.goal === 'lose' ? daily < base.maintenance : base.goal === 'gain' ? daily > base.maintenance : false;
+  return {
+    ...base,
+    dailyCalories: daily,
+    weeksToGoal: base.goal === 'maintain' ? null : heading && perWeekLb > 0 ? Math.ceil(Math.abs(diff) / perWeekLb) : null,
+    adjusted: daily - base.dailyCalories,
+  };
+}
+
+/** The target straight from the formula, before any check-in change. */
+function formulaPlan(p: CalorieProfile): Plan {
   const kg = p.weightLb * 0.453592;
   const cm = p.heightIn * 2.54;
   const bmr = 10 * kg + 6.25 * cm - 5 * p.age + (p.sex === 'male' ? 5 : -161);
