@@ -20,7 +20,7 @@ import * as haptics from '../../lib/haptics';
 import { formatTime } from '../../lib/reminders';
 import { formatMinutes, scoreColor, scoreLabel, sleepScore } from '../../lib/sleep';
 import { useApp } from '../../lib/store';
-import { buildWorkoutPlan, isFilled, loadHistory, loadWorkoutLog, setCount, type HistoryEntry, type LoggedSet } from '../../lib/workout';
+import { buildWorkoutPlan, isFilled, loadHistory, loadWorkoutLog, setCount, setsFor, type HistoryEntry, type LoggedSet } from '../../lib/workout';
 import { themed } from '../../lib/theme';
 
 function greeting(h: number) {
@@ -227,7 +227,7 @@ function FocusCard({ profile, foods, log, glasses, now, streak }: { profile: Cal
     const left = plan.dailyCalories - eaten;
     const proteinLeft = Math.round(macroGoals(plan, profile).protein - sumMacros(foods).protein);
     const day = buildWorkoutPlan(profile).days[now.getDay()];
-    const setsDone = day.exercises.reduce((n, e) => n + (log[e.name] ?? []).filter(isFilled).length, 0);
+    const setsDone = day.exercises.reduce((n, e) => n + setsFor(e, log).length, 0);
     if (day.exercises.length && setsDone === 0) tips.push(`It's ${day.title.toLowerCase()} day.`);
     if (eaten === 0 && h < 11) tips.push(`Start with breakfast: about ${Math.round((plan.dailyCalories * 0.25) / 10) * 10} cal with some protein.`);
     else if (left < 0) tips.push(`You're ${(-left).toLocaleString()} cal over today, so keep the rest light.`);
@@ -478,9 +478,9 @@ function WorkoutCard({
   }
   const today = todayKey();
   const total = day.exercises.reduce((n, e) => n + setCount(e.sets), 0);
-  const done = day.exercises.reduce((n, e) => n + Math.min(setCount(e.sets), (log[e.name] ?? []).filter(isFilled).length), 0);
-  const saved = day.exercises.filter((e) => history.some((h) => h.date === today && h.exercise === e.name)).length;
-  const next = day.exercises.find((e) => (log[e.name] ?? []).filter(isFilled).length < setCount(e.sets));
+  const done = day.exercises.reduce((n, e) => n + Math.min(setCount(e.sets), setsFor(e, log).length), 0);
+  const saved = day.exercises.filter((e) => history.some((h) => h.date === today && (h.exercise === e.name || e.alts.includes(h.exercise)))).length;
+  const next = day.exercises.find((e) => setsFor(e, log).length < setCount(e.sets));
   return (
     <Tile icon="🏋️" title="Workout" to="/workout" action={done ? 'Keep going' : 'Start'}>
       <View style={styles.bigRow}>
