@@ -12,7 +12,10 @@ import { TAB_COLORS } from '../../lib/tabs';
 import { getCategory } from '../../lib/categories';
 import { fetchFitnessDays, STEP_GOAL, type FitnessDay } from '../../lib/fitness';
 import { macroGoals, sumMacros } from '../../lib/macros';
-import { allFoods, calculatePlan, foodDayKey, loadDay, loadProfile, todayKey, type CalorieProfile, type FoodEntry } from '../../lib/nutrition';
+import { allFoods, calculatePlan, foodDayKey, loadDay, loadProfile, saveProfile, todayKey, type CalorieProfile, type FoodEntry } from '../../lib/nutrition';
+import { loadEntries, type BodyEntry } from '../../lib/body';
+import { applyAdjust, suggestAdjust, weightTrend } from '../../lib/checkin';
+import { fmtW } from '../../lib/units';
 import { GLASS_ML, loadWater, setWater, WATER_GOAL } from '../../lib/water';
 import { average, dayStreak, lastWeek, shiftDay } from '../../lib/streaks';
 import { useUnits } from '../../lib/units';
@@ -41,6 +44,7 @@ export default function TodayScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const [water, setWaterState] = useState<Record<string, number>>({});
   const [week, setWeek] = useState<WeekData | null>(null);
+  const [body, setBody] = useState<BodyEntry[]>([]);
   const [startedShown, setStartedShown] = useState(false);
 
   const load = useCallback(async () => {
@@ -56,6 +60,7 @@ export default function TodayScreen() {
         .then((d) => setFitness(d[0]?.day === todayKey() ? d[0] : null))
         .catch(() => setFitness(null)),
       loadWater().then(setWaterState),
+      loadEntries().then(setBody).catch(() => setBody([])),
       Promise.all([allFoods(shiftDay(foodDayKey(), -365)), lifts])
         .then(([food, l]) => {
           const liftedOn = new Set(Object.entries(l).filter(([, d]) => Object.values(d).some((sets) => sets.some(isFilled))).map(([k]) => k));
@@ -110,6 +115,7 @@ export default function TodayScreen() {
       <SleepCard />
       <RemindersCard now={now} reminders={reminders} />
       <WeekCard week={week} water={water} profile={profile} />
+      <CheckInCard profile={profile} body={body} week={week} onProfile={setProfile} />
     </Screen>
   );
 }
@@ -385,6 +391,88 @@ function WeekCard({ week, water, profile }: { week: WeekData | null; water: Reco
   );
 }
 
+/**
+ * Weekly check-in: your weight trend over the last 4 weeks, and a one-tap change to your calorie target
+ * when the trend doesn't match your goal (see lib/checkin.ts for the rules).
+ */
+function CheckInCard({
+  profile,
+  body,
+  week,
+  onProfile,
+}: {
+  profile: CalorieProfile | null | undefined;
+  body: BodyEntry[];
+  week: WeekData | null;
+  onProfile: (p: CalorieProfile) => void;
+}) {
+  useUnits();
+  if (!profile?.activity || !week) return null;
+  const today = todayKey();
+  const trend = weightTrend(body, today);
+  const suggestion = suggestAdjust(profile, body, week.food, today, foodDayKey());
+  const plan = calculatePlan(profile);
+  const save = async (p: CalorieProfile) => {
+    haptics.select();
+    onProfile(p);
+    await saveProfile(p);
+  };
+  const shortDay = (d: string) => {
+    const [y, m, dd] = d.split('-').map(Number);
+    return new Date(y, m - 1, dd).toLocaleDateString([], { month: 'short', day: 'numeric' });
+  };
+  return (
+    <View style={card.box}>
+      <View style={styles.tileHead}>
+        <Text style={[card.heading, { marginBottom: 0 }]}>⚖️ Weekly check-in</Text>
+        <Pressable onPress={() => router.push('/body')} hitSlop={8} accessibilityRole="link" style={styles.open}>
+          <Text style={styles.openText}>Log weight ›</Text>
+        </Pressable>
+      </View>
+      {trend && trend.weighIns >= 2 && trend.days >= 1 ? (
+        <>
+          <Text style={styles.big}>{fmtW(trend.latest)}</Text>
+          <Text style={styles.line}>
+            {trend.change === 0 ? 'No change' : `${trend.change > 0 ? 'Up' : 'Down'} ${fmtW(Math.abs(trend.change))}`} over{' '}
+            {trend.days} day{trend.days === 1 ? '' : 's'} · about {trend.perWeek > 0 ? '+' : trend.perWeek < 0 ? '−' : ''}
+            {fmtW(Math.abs(trend.perWeek))} a week
+          </Text>
+        </>
+      ) : (
+        <Text style={styles.line}>
+          {trend ? `${fmtW(trend.latest)} so far. ` : ''}Weigh in at least once a week for 2 weeks and log your food most days, and your calorie target will be checked against how your weight is really moving.
+        </Text>
+      )}
+      {suggestion ? (
+        <View style={styles.checkBox}>
+          <Text style={styles.checkWhy}>{suggestion.why}</Text>
+          <Text style={styles.line}>
+            {suggestion.delta < 0 ? 'Lower' : 'Raise'} your target from {suggestion.from.toLocaleString()} to {suggestion.to.toLocaleString()} cal a day?
+          </Text>
+          <Pressable onPress={() => save(applyAdjust(profile, suggestion, today))} accessibilityRole="button" style={styles.checkBtn}>
+            <Text style={styles.checkBtnText}>Update to {suggestion.to.toLocaleString()} cal</Text>
+          </Pressable>
+        </View>
+      ) : plan.adjusted ? (
+        <View style={styles.checkRow}>
+          <Text style={[styles.muted, { flex: 1 }]}>
+            Your target is {Math.abs(plan.adjusted)} cal {plan.adjusted < 0 ? 'lower' : 'higher'} than the formula
+            {profile.adjustedOn ? ` since ${shortDay(profile.adjustedOn)}` : ''}.
+          </Text>
+          <Pressable
+            onPress={() => save({ ...profile, calorieAdjust: 0, adjustedOn: undefined })}
+            hitSlop={8}
+            accessibilityRole="button"
+            accessibilityLabel="Reset calorie target to the formula"
+          >
+            <Text style={styles.openText}>Reset</Text>
+          </Pressable>
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
 function Stat({ label, value, sub }: { label: string; value: string; sub: string }) {
   return (
     <View style={styles.stat}>
@@ -617,6 +705,11 @@ const styles = themed(() => StyleSheet.create({
   weekFill: { width: '100%', borderRadius: 8 },
   weekGoal: { position: 'absolute', left: -2, right: -2, height: 0, borderTopWidth: 2, borderStyle: 'dashed', borderColor: colors.ink, opacity: 0.55 },
   weekDay: { fontSize: 11, color: colors.muted, marginTop: 4, fontWeight: '600' },
+  checkBox: { marginTop: 12, backgroundColor: colors.field, borderRadius: 12, padding: 12 },
+  checkWhy: { fontSize: 14, fontWeight: '700', color: colors.ink, marginBottom: 4, lineHeight: 20 },
+  checkBtn: { marginTop: 10, backgroundColor: colors.accent, borderRadius: 12, paddingVertical: 12, alignItems: 'center' },
+  checkBtnText: { color: '#fff', fontSize: 15, fontWeight: '700' },
+  checkRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 10 },
   statGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 8 },
   stat: { flexBasis: '47%', flexGrow: 1, backgroundColor: colors.field, borderRadius: 12, padding: 12 },
   statLabel: { fontSize: 11, fontWeight: '700', color: colors.muted, textTransform: 'uppercase', letterSpacing: 0.5 },
