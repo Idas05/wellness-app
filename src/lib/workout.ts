@@ -3,8 +3,12 @@ import type { CalorieProfile } from './nutrition';
 import { fmtW, showW, showWText, wUnit } from './units';
 
 export type Goal = 'lose' | 'gain' | 'maintain';
-/** `hits` names the part of the muscle the move is there for, like "Biceps long head". */
-export type Exercise = { name: string; sets: string; hits: string; note?: string };
+/**
+ * `hits` names the part of the muscle the move is there for, like "Biceps long head".
+ * `alts` are other moves that hit the same part, mostly with other equipment, for when the gym is packed.
+ * `planned` is set when you swapped in one of those for the day: it's the move the plan had.
+ */
+export type Exercise = { name: string; sets: string; hits: string; note?: string; alts: string[]; swapNote: string; planned?: string };
 export type WorkoutDay = {
   weekday: number; // 0 Sunday … 6 Saturday
   short: string;
@@ -59,74 +63,74 @@ const CARDIO = [
 //   quads: outer, inner, front (rectus femoris) · hamstrings: hip hinge and knee bend
 //   glutes: glute max and glute medius · calves: gastrocnemius and soleus · abs: upper, lower, obliques
 // `note` replaces the usual effort line; `tip` is a form cue added after it.
-type Move = { name: string; sets: string; hits: string; note?: string; tip?: string };
+type Move = { name: string; sets: string; hits: string; note?: string; tip?: string; alts: string[] };
 
 const PUSH_A: Move[] = [
-  { name: 'Barbell/DB bench press', sets: '3 × 6–8', hits: 'Middle chest' },
-  { name: 'Incline DB press', sets: '2 × 8–10', hits: 'Upper chest' },
-  { name: 'Chest dips (lean forward)', sets: '2 × 8–12', hits: 'Lower chest' },
-  { name: 'Seated DB shoulder press', sets: '2 × 8–10', hits: 'Front delts' },
-  { name: 'Lateral raises', sets: '3 × 12–15', hits: 'Side delts' },
-  { name: 'Face pulls', sets: '2 × 15', hits: 'Rear delts' },
-  { name: 'Overhead cable tricep extension', sets: '2 × 10–12', hits: 'Triceps long head' },
-  { name: 'Tricep rope pushdowns', sets: '2 × 10–12', hits: 'Triceps lateral head' },
-  { name: 'Reverse grip pushdowns', sets: '2 × 12', hits: 'Triceps medial head' },
+  { name: 'Barbell/DB bench press', sets: '3 × 6–8', hits: 'Middle chest' , alts: ['Machine chest press', 'Smith machine bench press', 'Cable chest press', 'Weighted push-ups'] },
+  { name: 'Incline DB press', sets: '2 × 8–10', hits: 'Upper chest' , alts: ['Incline barbell press', 'Incline machine press', 'Incline Smith machine press', 'Low-to-high cable flyes'] },
+  { name: 'Chest dips (lean forward)', sets: '2 × 8–12', hits: 'Lower chest' , alts: ['Decline bench press', 'Decline DB press', 'High-to-low cable flyes', 'Incline push-ups (hands on a bench)'] },
+  { name: 'Seated DB shoulder press', sets: '2 × 8–10', hits: 'Front delts' , alts: ['Machine shoulder press', 'Standing barbell overhead press', 'Landmine press', 'DB front raises'] },
+  { name: 'Lateral raises', sets: '3 × 12–15', hits: 'Side delts' , alts: ['Cable lateral raises', 'Machine lateral raises', 'Lean-away DB lateral raises', 'Wide-grip upright rows'] },
+  { name: 'Face pulls', sets: '2 × 15', hits: 'Rear delts' , alts: ['Reverse pec deck', 'Rear delt DB flyes', 'Cable rear delt flyes', 'Band pull-aparts'] },
+  { name: 'Overhead cable tricep extension', sets: '2 × 10–12', hits: 'Triceps long head' , alts: ['Overhead DB extension', 'EZ-bar overhead extension', 'Skull crushers'] },
+  { name: 'Tricep rope pushdowns', sets: '2 × 10–12', hits: 'Triceps lateral head' , alts: ['Straight-bar pushdowns', 'Close-grip bench press', 'Diamond push-ups', 'Bench dips'] },
+  { name: 'Reverse grip pushdowns', sets: '2 × 12', hits: 'Triceps medial head' , alts: ['Single-arm reverse grip pushdowns', 'DB Tate press', 'Close-grip push-ups'] },
 ];
 const PULL_A: Move[] = [
-  { name: 'Pull-ups / lat pulldown', sets: '3 × 6–8', hits: 'Lats (width)' },
-  { name: 'Iso-lateral row', sets: '2 × 8', hits: 'Lats (thickness)' },
-  { name: 'Seated cable row', sets: '2 × 10', hits: 'Mid back (rhomboids, mid traps)' },
-  { name: 'Rear delt DB flyes', sets: '2 × 15', hits: 'Rear delts' },
-  { name: 'DB shrugs', sets: '2 × 12–15', hits: 'Upper traps' },
-  { name: 'Back extensions', sets: '2 × 12–15', hits: 'Lower back' },
-  { name: 'Incline DB curl', sets: '2 × 10–12', hits: 'Biceps long head' },
-  { name: 'Barbell curl', sets: '2 × 8–10', hits: 'Biceps short head' },
-  { name: 'Zottman curls', sets: '3 × failure', hits: 'Brachialis and forearms' },
+  { name: 'Pull-ups / lat pulldown', sets: '3 × 6–8', hits: 'Lats (width)' , alts: ['Wide-grip lat pulldown', 'Assisted pull-up machine', 'Machine pulldown', 'Straight-arm cable pulldown'] },
+  { name: 'Iso-lateral row', sets: '2 × 8', hits: 'Lats (thickness)' , alts: ['Single-arm DB row', 'Bent-over barbell row', 'T-bar row', 'Single-arm cable row'] },
+  { name: 'Seated cable row', sets: '2 × 10', hits: 'Mid back (rhomboids, mid traps)' , alts: ['Chest-supported row', 'Seated row machine', 'Wide-grip barbell row', 'Inverted rows'] },
+  { name: 'Rear delt DB flyes', sets: '2 × 15', hits: 'Rear delts' , alts: ['Reverse pec deck', 'Face pulls', 'Cable rear delt flyes', 'Band pull-aparts'] },
+  { name: 'DB shrugs', sets: '2 × 12–15', hits: 'Upper traps' , alts: ['Barbell shrugs', 'Smith machine shrugs', 'Cable shrugs', 'Trap bar shrugs'] },
+  { name: 'Back extensions', sets: '2 × 12–15', hits: 'Lower back' , alts: ['Good mornings', 'Reverse hyperextensions', 'Superman raises'] },
+  { name: 'Incline DB curl', sets: '2 × 10–12', hits: 'Biceps long head' , alts: ['Bayesian cable curl', 'Barbell drag curl', 'Close-grip EZ-bar curl'] },
+  { name: 'Barbell curl', sets: '2 × 8–10', hits: 'Biceps short head' , alts: ['Preacher curl', 'Wide-grip EZ-bar curl', 'Spider curl', 'Concentration curl'] },
+  { name: 'Zottman curls', sets: '3 × failure', hits: 'Brachialis and forearms' , alts: ['Hammer curl', 'Rope hammer curl', 'Reverse-grip EZ-bar curl', 'Cross-body hammer curl'] },
 ];
 const LEGS_A: Move[] = [
-  { name: 'Back squat', sets: '3 × 6–8', hits: 'Whole quad and glutes' },
-  { name: 'Leg press', sets: '2 × 10', hits: 'Outer quad (vastus lateralis)', tip: 'Feet low and close together' },
-  { name: 'Walking lunges', sets: '2 × 10/leg', hits: 'Inner quad (teardrop) and glutes' },
-  { name: 'Leg extensions', sets: '2 × 12–15', hits: 'Front of quad (rectus femoris)' },
-  { name: 'Standing calf raises', sets: '3 × 12', hits: 'Upper calf (gastrocnemius)' },
-  { name: 'Seated calf raises', sets: '2 × 15', hits: 'Lower calf (soleus)' },
-  { name: 'Hanging leg raises', sets: '3 × 12–15', hits: 'Lower abs' },
-  { name: 'Weighted decline crunches', sets: '2 × 12–15', hits: 'Upper abs' },
-  { name: 'Cable woodchoppers', sets: '2 × 12/side', hits: 'Obliques' },
+  { name: 'Back squat', sets: '3 × 6–8', hits: 'Whole quad and glutes' , alts: ['Hack squat', 'Smith machine squat', 'Front squat', 'Goblet squat'] },
+  { name: 'Leg press', sets: '2 × 10', hits: 'Outer quad (vastus lateralis)', tip: 'Feet low and close together' , alts: ['Narrow-stance hack squat', 'Narrow-stance Smith machine squat', 'Heels-raised goblet squat'] },
+  { name: 'Walking lunges', sets: '2 × 10/leg', hits: 'Inner quad (teardrop) and glutes' , alts: ['Reverse DB lunges', 'Smith machine lunges', 'Box step-ups'] },
+  { name: 'Leg extensions', sets: '2 × 12–15', hits: 'Front of quad (rectus femoris)' , alts: ['Single-leg extensions', 'Sissy squats', 'Reverse Nordic curls'] },
+  { name: 'Standing calf raises', sets: '3 × 12', hits: 'Upper calf (gastrocnemius)' , alts: ['Leg press calf raises', 'Smith machine calf raises', 'Single-leg DB calf raises', 'Donkey calf raises'] },
+  { name: 'Seated calf raises', sets: '2 × 15', hits: 'Lower calf (soleus)' , alts: ['Seated DB calf raises (weights on knees)', 'Smith machine seated calf raises', 'Bent-knee bodyweight calf raises'] },
+  { name: 'Hanging leg raises', sets: '3 × 12–15', hits: 'Lower abs' , alts: ["Captain's chair leg raises", 'Lying leg raises', 'Reverse crunches'] },
+  { name: 'Weighted decline crunches', sets: '2 × 12–15', hits: 'Upper abs' , alts: ['Cable crunches', 'Crunch machine', 'Weighted floor crunches'] },
+  { name: 'Cable woodchoppers', sets: '2 × 12/side', hits: 'Obliques' , alts: ['Russian twists', 'Band woodchoppers', 'DB side bends', 'Bicycle crunches'] },
 ];
 const PUSH_B: Move[] = [
-  { name: 'Incline barbell press', sets: '3 × 8–10', hits: 'Upper chest' },
-  { name: 'Machine chest press', sets: '2 × 10–12', hits: 'Middle chest' },
-  { name: 'High-to-low cable flyes', sets: '2 × 12–15', hits: 'Lower chest' },
-  { name: 'Arnold press', sets: '2 × 10', hits: 'Front delts' },
-  { name: 'Cable lateral raises', sets: '3 × 15', hits: 'Side delts' },
-  { name: 'Reverse pec deck', sets: '2 × 15', hits: 'Rear delts' },
-  { name: 'Skull crushers', sets: '2 × 10–12', hits: 'Triceps long head', tip: 'Lower the bar behind your head' },
-  { name: 'Straight-bar pushdowns', sets: '2 × 10–12', hits: 'Triceps lateral head' },
-  { name: 'Single-arm reverse grip pushdowns', sets: '2 × 12/arm', hits: 'Triceps medial head' },
+  { name: 'Incline barbell press', sets: '3 × 8–10', hits: 'Upper chest' , alts: ['Incline DB press', 'Incline machine press', 'Incline Smith machine press', 'Low-to-high cable flyes'] },
+  { name: 'Machine chest press', sets: '2 × 10–12', hits: 'Middle chest' , alts: ['Flat DB press', 'Barbell bench press', 'Cable chest press', 'Weighted push-ups'] },
+  { name: 'High-to-low cable flyes', sets: '2 × 12–15', hits: 'Lower chest' , alts: ['Chest dips (lean forward)', 'Decline DB press', 'Decline bench press', 'Incline push-ups (hands on a bench)'] },
+  { name: 'Arnold press', sets: '2 × 10', hits: 'Front delts' , alts: ['Seated DB shoulder press', 'Machine shoulder press', 'Landmine press', 'DB front raises'] },
+  { name: 'Cable lateral raises', sets: '3 × 15', hits: 'Side delts' , alts: ['Lateral raises', 'Machine lateral raises', 'Lean-away DB lateral raises', 'Wide-grip upright rows'] },
+  { name: 'Reverse pec deck', sets: '2 × 15', hits: 'Rear delts' , alts: ['Face pulls', 'Rear delt DB flyes', 'Cable rear delt flyes', 'Band pull-aparts'] },
+  { name: 'Skull crushers', sets: '2 × 10–12', hits: 'Triceps long head', tip: 'Lower the bar behind your head' , alts: ['Overhead DB extension', 'Overhead cable tricep extension', 'EZ-bar overhead extension'] },
+  { name: 'Straight-bar pushdowns', sets: '2 × 10–12', hits: 'Triceps lateral head' , alts: ['Tricep rope pushdowns', 'Close-grip bench press', 'Diamond push-ups', 'Bench dips'] },
+  { name: 'Single-arm reverse grip pushdowns', sets: '2 × 12/arm', hits: 'Triceps medial head' , alts: ['Reverse grip pushdowns', 'DB Tate press', 'Close-grip push-ups'] },
 ];
 const PULL_B: Move[] = [
-  { name: 'Close-grip lat pulldown', sets: '3 × 10', hits: 'Lower lats' },
-  { name: 'Single-arm DB row', sets: '2 × 10/arm', hits: 'Lats (thickness)' },
-  { name: 'Chest-supported row', sets: '2 × 12', hits: 'Mid back (rhomboids, mid traps)' },
-  { name: 'Reverse pec deck', sets: '2 × 15', hits: 'Rear delts' },
-  { name: 'Barbell shrugs', sets: '2 × 12', hits: 'Upper traps' },
-  { name: 'Good mornings', sets: '2 × 10', hits: 'Lower back' },
-  { name: 'Bayesian cable curl', sets: '2 × 12', hits: 'Biceps long head', tip: 'Face away from the cable, arm behind you' },
-  { name: 'Preacher curl', sets: '2 × 10–12', hits: 'Biceps short head' },
-  { name: 'Hammer curl', sets: '2 × 12', hits: 'Brachialis and forearms' },
+  { name: 'Close-grip lat pulldown', sets: '3 × 10', hits: 'Lower lats' , alts: ['Neutral-grip pull-ups', 'Machine pulldown', 'Single-arm cable pulldown', 'Straight-arm cable pulldown'] },
+  { name: 'Single-arm DB row', sets: '2 × 10/arm', hits: 'Lats (thickness)' , alts: ['Iso-lateral row', 'Single-arm cable row', 'Landmine Meadows row', 'Bent-over barbell row'] },
+  { name: 'Chest-supported row', sets: '2 × 12', hits: 'Mid back (rhomboids, mid traps)' , alts: ['Seated cable row', 'Seated row machine', 'Chest-supported T-bar row', 'Inverted rows'] },
+  { name: 'Reverse pec deck', sets: '2 × 15', hits: 'Rear delts' , alts: ['Face pulls', 'Rear delt DB flyes', 'Cable rear delt flyes', 'Band pull-aparts'] },
+  { name: 'Barbell shrugs', sets: '2 × 12', hits: 'Upper traps' , alts: ['DB shrugs', 'Smith machine shrugs', 'Cable shrugs', 'Trap bar shrugs'] },
+  { name: 'Good mornings', sets: '2 × 10', hits: 'Lower back' , alts: ['Back extensions', 'Reverse hyperextensions', 'Superman raises'] },
+  { name: 'Bayesian cable curl', sets: '2 × 12', hits: 'Biceps long head', tip: 'Face away from the cable, arm behind you' , alts: ['Incline DB curl', 'Barbell drag curl', 'Close-grip EZ-bar curl'] },
+  { name: 'Preacher curl', sets: '2 × 10–12', hits: 'Biceps short head' , alts: ['Machine preacher curl', 'Spider curl', 'Concentration curl', 'Wide-grip EZ-bar curl'] },
+  { name: 'Hammer curl', sets: '2 × 12', hits: 'Brachialis and forearms' , alts: ['Rope hammer curl', 'Reverse-grip EZ-bar curl', 'Cross-body hammer curl', 'Zottman curls'] },
 ];
 const LEGS_B: Move[] = [
-  { name: 'Romanian deadlift', sets: '3 × 8', hits: 'Hamstrings (hip hinge)' },
-  { name: 'Lying/seated leg curl', sets: '2 × 12', hits: 'Hamstrings (knee bend)' },
-  { name: 'Hip thrust (machine or bar)', sets: '2 × 10', hits: 'Glute max' },
-  { name: 'Bulgarian split squat', sets: '2 × 8–10/leg', hits: 'Glutes and quads' },
-  { name: 'Hip abduction machine', sets: '2 × 15', hits: 'Glute medius (side of hip)' },
-  { name: 'Single-leg standing calf raises', sets: '2 × 12/leg', hits: 'Upper calf (gastrocnemius)' },
-  { name: 'Seated calf raises', sets: '3 × 15', hits: 'Lower calf (soleus)' },
-  { name: 'Cable crunches', sets: '3 × 15', hits: 'Upper abs' },
-  { name: 'Reverse crunches', sets: '2 × 12–15', hits: 'Lower abs' },
-  { name: 'Side plank', sets: '2 × 30–45 s/side', hits: 'Obliques', note: 'Hold to max' },
+  { name: 'Romanian deadlift', sets: '3 × 8', hits: 'Hamstrings (hip hinge)' , alts: ['DB Romanian deadlift', 'Smith machine Romanian deadlift', 'Single-leg DB Romanian deadlift', 'Cable pull-throughs'] },
+  { name: 'Lying/seated leg curl', sets: '2 × 12', hits: 'Hamstrings (knee bend)' , alts: ['Nordic curls', 'Stability ball leg curls', 'Standing cable leg curl', 'Slider leg curls'] },
+  { name: 'Hip thrust (machine or bar)', sets: '2 × 10', hits: 'Glute max' , alts: ['Smith machine hip thrust', 'Barbell glute bridge', 'Single-leg hip thrust', 'Cable pull-throughs'] },
+  { name: 'Bulgarian split squat', sets: '2 × 8–10/leg', hits: 'Glutes and quads' , alts: ['Reverse DB lunges', 'Smith machine split squat', 'Box step-ups'] },
+  { name: 'Hip abduction machine', sets: '2 × 15', hits: 'Glute medius (side of hip)' , alts: ['Cable hip abduction', 'Banded lateral walks', 'Side-lying leg raises'] },
+  { name: 'Single-leg standing calf raises', sets: '2 × 12/leg', hits: 'Upper calf (gastrocnemius)' , alts: ['Standing calf raises', 'Leg press calf raises', 'Smith machine calf raises'] },
+  { name: 'Seated calf raises', sets: '3 × 15', hits: 'Lower calf (soleus)' , alts: ['Seated DB calf raises (weights on knees)', 'Smith machine seated calf raises', 'Bent-knee bodyweight calf raises'] },
+  { name: 'Cable crunches', sets: '3 × 15', hits: 'Upper abs' , alts: ['Crunch machine', 'Weighted decline crunches', 'Weighted floor crunches'] },
+  { name: 'Reverse crunches', sets: '2 × 12–15', hits: 'Lower abs' , alts: ['Hanging leg raises', "Captain's chair leg raises", 'Lying leg raises'] },
+  { name: 'Side plank', sets: '2 × 30–45 s/side', hits: 'Obliques', note: 'Hold to max' , alts: ['Pallof press hold', 'Suitcase carry', 'Copenhagen plank'] },
 ];
 
 const WEEK: { title: string; focus: string; moves: Move[] | null }[] = [
@@ -177,7 +181,7 @@ export function buildWorkoutPlan(p: CalorieProfile): WorkoutPlan {
       title: d.title,
       focus: d.focus,
       // Newer lifters stop short of failure, so "3 × failure" becomes a rep range for them.
-      exercises: d.moves.map((m) => ({ name: m.name, sets: beginner ? m.sets.replace('failure', '10–12') : m.sets, hits: m.hits, note: m.note ?? (m.tip ? `${effort} · ${m.tip}` : effort) })),
+      exercises: d.moves.map((m) => ({ name: m.name, sets: beginner ? m.sets.replace('failure', '10–12') : m.sets, hits: m.hits, note: m.note ?? (m.tip ? `${effort} · ${m.tip}` : effort), alts: m.alts, swapNote: m.note ?? effort })),
       cardio: { minutes, what: c.what, setting: c.setting, how: CARDIO_HOW[goal] },
     };
   });
@@ -205,6 +209,53 @@ export function buildWorkoutPlan(p: CalorieProfile): WorkoutPlan {
 export function setCount(sets: string): number {
   const n = parseInt(sets, 10);
   return Number.isFinite(n) && n > 0 ? n : 3;
+}
+
+// ---- "Diff workout" swaps (follow your account when signed in) ----
+
+/** date (YYYY-MM-DD) → the plan's exercise → the one you're doing instead */
+type Swaps = Record<string, Record<string, string>>;
+const SWAPS_KEY = 'wellness.workoutSwaps.v1';
+
+async function loadAllSwaps(): Promise<Swaps> {
+  return syncedLoad<Swaps>(SWAPS_KEY, {}, (local, remote) => {
+    const out: Swaps = { ...remote };
+    for (const [date, day] of Object.entries(local)) out[date] = { ...(out[date] ?? {}), ...day };
+    return out;
+  });
+}
+
+export async function loadSwaps(date: string): Promise<Record<string, string>> {
+  return (await loadAllSwaps())[date] ?? {};
+}
+
+/** Do `alt` instead of the plan's `planned` exercise on `date`. Pass null to go back to the plan's. */
+export async function saveSwap(date: string, planned: string, alt: string | null): Promise<Record<string, string>> {
+  const all = await localLoad<Swaps>(SWAPS_KEY, {});
+  const day = { ...(all[date] ?? {}) };
+  if (alt && alt !== planned) day[planned] = alt;
+  else delete day[planned];
+  all[date] = day;
+  await syncedSave(SWAPS_KEY, all);
+  return day;
+}
+
+/** The day's exercises with any swaps put in. A swapped-in move keeps the same sets and part it hits. */
+export function applySwaps(exercises: Exercise[], swaps: Record<string, string>): Exercise[] {
+  return exercises.map((e) => {
+    const alt = swaps[e.name];
+    if (!alt || !e.alts.includes(alt)) return e;
+    return { ...e, name: alt, note: e.swapNote, planned: e.name, alts: [e.name, ...e.alts.filter((a) => a !== alt)] };
+  });
+}
+
+/** Sets logged for an exercise under its own name or any of its swaps, for summaries that don't load swaps. */
+export function setsFor(e: Exercise, log: Record<string, LoggedSet[]>): LoggedSet[] {
+  for (const n of [e.name, ...e.alts]) {
+    const sets = (log[n] ?? []).filter(isFilled);
+    if (sets.length) return sets;
+  }
+  return [];
 }
 
 // ---- Weight and reps log (follows your account when signed in) ----
@@ -335,7 +386,8 @@ export async function loadUnlocked(history: HistoryEntry[], today: string): Prom
 
 /** The plan day an exercise belongs to ("Push"), for the progress spreadsheet. */
 export function dayTitleFor(plan: WorkoutPlan, exercise: string, date: string): string {
-  const owner = plan.days.find((d) => d.exercises.some((e) => e.name === exercise));
+  const owner =
+    plan.days.find((d) => d.exercises.some((e) => e.name === exercise)) ?? plan.days.find((d) => d.exercises.some((e) => e.alts.includes(exercise)));
   if (owner) return owner.title;
   const [y, m, d] = date.split('-').map(Number);
   return plan.days[new Date(y, m - 1, d).getDay()].title;

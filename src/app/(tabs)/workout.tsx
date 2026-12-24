@@ -9,6 +9,7 @@ import { useApp } from '../../lib/store';
 import { SyncNotice } from '../../components/SyncNotice';
 import { loadProfile, todayKey, type CalorieProfile } from '../../lib/nutrition';
 import {
+  applySwaps,
   buildWorkoutPlan,
   isFilled,
   loadHistory,
@@ -17,7 +18,9 @@ import {
   type Unlocked,
   loadLastTimes,
   loadBests,
+  loadSwaps,
   loadWorkoutDay,
+  saveSwap,
   lockExercise,
   saveWorkoutDay,
   setCount,
@@ -45,6 +48,7 @@ export default function WorkoutScreen() {
   const [bests, setBests] = useState<Record<string, number>>({});
   const [restEnds, setRestEnds] = useState<number | null>(null);
   const [restTotal, setRestTotal] = useState(0);
+  const [swaps, setSwaps] = useState<Record<string, string>>({});
 
   // Re-read every visit so changes made in the Cal Counter questions show up here.
   useFocusEffect(
@@ -53,6 +57,7 @@ export default function WorkoutScreen() {
       setDate(d);
       loadProfile().then(setProfile);
       loadWorkoutDay(d).then(setLog);
+      loadSwaps(d).then(setSwaps);
       loadLastTimes(d).then(setLastTimes);
       loadHistory().then(setHistory);
       loadEntries().then(setBody);
@@ -67,10 +72,18 @@ export default function WorkoutScreen() {
     const d = todayKey();
     loadProfile().then(setProfile);
     loadWorkoutDay(d).then(setLog);
+    loadSwaps(d).then(setSwaps);
     loadLastTimes(d).then(setLastTimes);
     loadHistory().then(setHistory);
     loadEntries().then(setBody);
   }, [syncTick]);
+
+  // "Diff workout": do another move that hits the same part today, and keep the row open on it.
+  const swap = async (planned: string, alt: string | null) => {
+    haptics.select();
+    setSwaps(await saveSwap(date, planned, alt));
+    setOpen(alt ?? planned);
+  };
 
   const updateSets = (name: string, sets: LoggedSet[], restAfter?: number) => {
     lastEdit.current = Date.now();
@@ -156,6 +169,7 @@ export default function WorkoutScreen() {
 
   const plan = buildWorkoutPlan(profile);
   const day = plan.days[selected];
+  const exercises = applySwaps(day.exercises, swaps);
 
   return (
     <Screen
@@ -198,7 +212,7 @@ export default function WorkoutScreen() {
         <Text style={card.heading}>{selected === today ? 'Today' : day.short}</Text>
         <Text style={styles.dayHeading}>{day.title === 'Rest' ? 'Rest day' : `${day.title} day`}</Text>
         <Text style={styles.muted}>{day.focus}</Text>
-        {selected === today && day.exercises.length > 0 ? <TodayStats day={day} log={log} bests={bests} /> : null}
+        {selected === today && day.exercises.length > 0 ? <TodayStats day={{ exercises }} log={log} bests={bests} /> : null}
 
         {day.exercises.length > 0 ? (
           <Text style={styles.hint}>
@@ -206,7 +220,7 @@ export default function WorkoutScreen() {
           </Text>
         ) : null}
 
-        {day.exercises.map((e, i) => (
+        {exercises.map((e, i) => (
           <ExerciseRow
             key={e.name}
             first={i === 0}
@@ -220,6 +234,7 @@ export default function WorkoutScreen() {
             best={bests[e.name]}
             locked={lockedToday.has(e.name)}
             onLock={(sets) => lock(day.title, e.name, sets)}
+            onSwap={(alt) => swap(e.planned ?? e.name, alt)}
           />
         ))}
 
@@ -388,8 +403,10 @@ function ExerciseRow({
   onChange,
   locked,
   onLock,
+  onSwap,
   best,
 }: {
+  onSwap: (alt: string | null) => void;
   best?: number;
   exercise: Exercise;
   first: boolean;
@@ -408,6 +425,10 @@ function ExerciseRow({
   const rows: LoggedSet[] = sets && sets.length ? sets : Array.from({ length: count }, () => ({ weight: '', reps: '' }));
   const shownRows = locked ? rows.filter(isFilled) : rows;
   const doneCount = rows.filter(isFilled).length;
+  const [picking, setPicking] = useState(false);
+  useEffect(() => {
+    if (!open) setPicking(false);
+  }, [open]);
 
   const edit = (i: number, field: keyof LoggedSet, value: string) => {
     // Weight can have a decimal (22.5 lb) and arrives already cleaned and in pounds; reps are whole numbers.
@@ -426,6 +447,7 @@ function ExerciseRow({
       >
         <View style={{ flex: 1, minWidth: 0 }}>
           <Text style={styles.exName}>{exercise.name}</Text>
+          {exercise.planned ? <Text style={styles.note}>Instead of {exercise.planned}</Text> : null}
           {exercise.hits ? <Text style={styles.hits}>Hits: {exercise.hits}</Text> : null}
           {exercise.note ? <Text style={styles.note}>{exercise.note}</Text> : null}
           {locked && !open ? (
@@ -504,6 +526,17 @@ function ExerciseRow({
                 <Text style={styles.smallBtnText}>Remove set</Text>
               </Pressable>
             ) : null}
+            {exercise.alts.length ? (
+              <Pressable
+                onPress={() => setPicking((p) => !p)}
+                accessibilityRole="button"
+                accessibilityState={{ expanded: picking }}
+                accessibilityLabel={`Diff workout for ${exercise.name}`}
+                style={[styles.smallBtn, styles.formBtn, picking && styles.diffOn]}
+              >
+                <Text style={[styles.smallBtnText, { color: colors.link }]}>Diff workout {picking ? '▴' : '▾'}</Text>
+              </Pressable>
+            ) : null}
             <Pressable
               onPress={() => router.push({ pathname: '/check-form', params: { exercise: exercise.name } })}
               accessibilityLabel={`Check form for ${exercise.name}`}
@@ -521,6 +554,26 @@ function ExerciseRow({
             </Pressable>
           </View>
           )}
+          {picking && !locked ? (
+            <View style={styles.altBox}>
+              <Text style={styles.altHead}>Other moves for: {exercise.hits}</Text>
+              {exercise.planned ? (
+                <Pressable onPress={() => onSwap(null)} accessibilityRole="button" style={styles.altRow}>
+                  <Text style={styles.altName}>{exercise.planned}</Text>
+                  <Text style={styles.altTag}>Plan's pick</Text>
+                </Pressable>
+              ) : null}
+              {exercise.alts
+                .filter((a) => a !== exercise.planned)
+                .map((a) => (
+                  <Pressable key={a} onPress={() => onSwap(a)} accessibilityRole="button" accessibilityLabel={`Do ${a} instead`} style={styles.altRow}>
+                    <Text style={styles.altName}>{a}</Text>
+                    <Text style={styles.altTag}>Swap ›</Text>
+                  </Pressable>
+                ))}
+              {doneCount > 0 ? <Text style={styles.note}>Sets you already logged stay with {exercise.name}.</Text> : null}
+            </View>
+          ) : null}
         </View>
       ) : null}
     </View>
@@ -582,6 +635,12 @@ const styles = themed(() => StyleSheet.create({
   logActions: { flexDirection: 'row', gap: 8, marginTop: 4, flexWrap: 'wrap' },
   smallBtn: { paddingVertical: 10, paddingHorizontal: 14, borderRadius: 10, backgroundColor: colors.field, borderWidth: 1, borderColor: colors.line },
   formBtn: { borderColor: colors.link },
+  diffOn: { backgroundColor: colors.highlight },
+  altBox: { marginTop: 10, borderRadius: 12, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.field, overflow: 'hidden' },
+  altHead: { fontSize: 12, fontWeight: '700', color: colors.muted, paddingHorizontal: 12, paddingTop: 10, paddingBottom: 6 },
+  altRow: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 12, paddingHorizontal: 12, borderTopWidth: 1, borderTopColor: colors.line },
+  altName: { flex: 1, fontSize: 15, fontWeight: '600', color: colors.ink },
+  altTag: { fontSize: 13, fontWeight: '700', color: colors.link },
   doneBtn: { backgroundColor: colors.accent, borderColor: colors.accent, marginLeft: 'auto' },
   smallBtnText: { fontSize: 14, fontWeight: '700', color: colors.ink },
   exName: { fontSize: 16, fontWeight: '700', color: colors.link },
