@@ -2,7 +2,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useFocusEffect, type Href } from 'expo-router';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { Pressable, Share, StyleSheet, Text, View } from 'react-native';
+import { Pressable, Share, StyleSheet, Text, TextInput, View } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
 import { card, colors, Screen } from '../../components/Screen';
 import { SettingsButton } from '../../components/SettingsSheet';
@@ -13,9 +13,10 @@ import { getCategory } from '../../lib/categories';
 import { fetchFitnessDays, STEP_GOAL, type FitnessDay } from '../../lib/fitness';
 import { macroGoals, sumMacros } from '../../lib/macros';
 import { allFoods, calculatePlan, foodDayKey, loadDay, loadProfile, saveProfile, todayKey, type CalorieProfile, type FoodEntry } from '../../lib/nutrition';
-import { loadEntries, type BodyEntry } from '../../lib/body';
+import { loadEntries, saveEntry, type BodyEntry } from '../../lib/body';
 import { applyAdjust, suggestAdjust, weightTrend } from '../../lib/checkin';
-import { fmtW } from '../../lib/units';
+import { fmtW, isMetric, toLb, wUnit } from '../../lib/units';
+import { decimalText } from '../../lib/numbers';
 import { GLASS_ML, loadWater, setWater, WATER_GOAL } from '../../lib/water';
 import { average, dayStreak, lastWeek, shiftDay } from '../../lib/streaks';
 import { useUnits } from '../../lib/units';
@@ -115,7 +116,7 @@ export default function TodayScreen() {
       <SleepCard />
       <RemindersCard now={now} reminders={reminders} />
       <WeekCard week={week} water={water} profile={profile} />
-      <CheckInCard profile={profile} body={body} week={week} onProfile={setProfile} />
+      <CheckInCard profile={profile} body={body} week={week} onProfile={setProfile} onBody={setBody} />
     </Screen>
   );
 }
@@ -400,15 +401,40 @@ function CheckInCard({
   body,
   week,
   onProfile,
+  onBody,
 }: {
   profile: CalorieProfile | null | undefined;
   body: BodyEntry[];
   week: WeekData | null;
   onProfile: (p: CalorieProfile) => void;
+  onBody: (entries: BodyEntry[]) => void;
 }) {
   useUnits();
+  const [typed, setTyped] = useState('');
+  const [savedMsg, setSavedMsg] = useState('');
   if (!profile?.activity || !week) return null;
   const today = todayKey();
+  const todays = body.find((e) => e.date === today);
+  // Saves to the same log as Body progress, keeping any other measurements already in today's entry.
+  const logWeight = async () => {
+    const n = parseFloat(typed);
+    if (!(n > 0)) return;
+    const lb = isMetric() ? Math.round(toLb(n) * 10) / 10 : Math.round(n * 10) / 10;
+    if (lb < 60 || lb > 700) return;
+    haptics.select();
+    const next = await saveEntry(today, { ...(todays?.values ?? {}), weight: lb });
+    onBody(next);
+    setTyped('');
+    setSavedMsg(`Saved ${fmtW(lb)} for today.`);
+    setTimeout(() => setSavedMsg(''), 2500);
+    // Today's weigh-in becomes your current weight, so every plan uses it (same as Body progress).
+    const planLb = isMetric() ? lb : Math.round(lb);
+    if (profile.weightLb !== planLb) {
+      const updated = { ...profile, weightLb: planLb };
+      onProfile(updated);
+      await saveProfile(updated);
+    }
+  };
   const trend = weightTrend(body, today);
   const suggestion = suggestAdjust(profile, body, week.food, today, foodDayKey());
   const plan = calculatePlan(profile);
@@ -426,9 +452,31 @@ function CheckInCard({
       <View style={styles.tileHead}>
         <Text style={[card.heading, { marginBottom: 0 }]}>⚖️ Weekly check-in</Text>
         <Pressable onPress={() => router.push('/body')} hitSlop={8} accessibilityRole="link" style={styles.open}>
-          <Text style={styles.openText}>Log weight ›</Text>
+          <Text style={styles.openText}>All body stats ›</Text>
         </Pressable>
       </View>
+      <View style={styles.weighRow}>
+        <TextInput
+          value={typed}
+          onChangeText={(t) => setTyped(decimalText(t))}
+          onSubmitEditing={logWeight}
+          placeholder={todays?.values.weight ? `Today: ${fmtW(todays.values.weight)}` : `Today's weight (${wUnit()})`}
+          placeholderTextColor="#5B6680"
+          keyboardType="decimal-pad"
+          returnKeyType="done"
+          accessibilityLabel={`Today's weight in ${wUnit()}`}
+          style={styles.weighInput}
+        />
+        <Pressable
+          onPress={logWeight}
+          disabled={!(parseFloat(typed) > 0)}
+          accessibilityRole="button"
+          style={[styles.weighBtn, !(parseFloat(typed) > 0) && { opacity: 0.4 }]}
+        >
+          <Text style={styles.checkBtnText}>{todays?.values.weight ? 'Update' : 'Save'}</Text>
+        </Pressable>
+      </View>
+      {savedMsg ? <Text style={styles.weighSaved}>{savedMsg}</Text> : null}
       {trend && trend.weighIns >= 2 && trend.days >= 1 ? (
         <>
           <Text style={styles.big}>{fmtW(trend.latest)}</Text>
@@ -705,6 +753,10 @@ const styles = themed(() => StyleSheet.create({
   weekFill: { width: '100%', borderRadius: 8 },
   weekGoal: { position: 'absolute', left: -2, right: -2, height: 0, borderTopWidth: 2, borderStyle: 'dashed', borderColor: colors.ink, opacity: 0.55 },
   weekDay: { fontSize: 11, color: colors.muted, marginTop: 4, fontWeight: '600' },
+  weighRow: { flexDirection: 'row', gap: 8, marginTop: 12, marginBottom: 6 },
+  weighInput: { flex: 1, minWidth: 0, backgroundColor: colors.field, borderRadius: 12, borderWidth: 1, borderColor: colors.line, paddingVertical: 12, paddingHorizontal: 14, fontSize: 16, color: colors.ink },
+  weighBtn: { backgroundColor: colors.accent, borderRadius: 12, paddingHorizontal: 18, justifyContent: 'center' },
+  weighSaved: { fontSize: 13, color: '#34D399', fontWeight: '600', marginBottom: 4 },
   checkBox: { marginTop: 12, backgroundColor: colors.field, borderRadius: 12, padding: 12 },
   checkWhy: { fontSize: 14, fontWeight: '700', color: colors.ink, marginBottom: 4, lineHeight: 20 },
   checkBtn: { marginTop: 10, backgroundColor: colors.accent, borderRadius: 12, paddingVertical: 12, alignItems: 'center' },
