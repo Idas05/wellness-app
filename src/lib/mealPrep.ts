@@ -182,9 +182,29 @@ export function fitsDiet(recipe: LibraryRecipe, p: DietPrefs): boolean {
 
 export type Suggestion = { recipe: LibraryRecipe; portion: number; calories: number };
 
+const MAX_PORTION = 2.5;
+/** Fewest recipes worth showing: below this, plates get sized down until this many can reach. */
+const MIN_CHOICES = 8;
+
 /** How many servings get closest to the target, in quarter steps. */
 export function portionFor(cal: number, target: number): number {
-  return Math.min(2.5, Math.max(0.5, Math.round((target / cal) * 4) / 4));
+  return Math.min(MAX_PORTION, Math.max(0.5, Math.round((target / cal) * 4) / 4));
+}
+
+/**
+ * What to size this meal's recipes to. Usually the meal's recipe target, but with a very high calorie goal
+ * (or a meal that picked up skipped meals) that can be more than any recipe reaches at 2.5 servings, which
+ * left the list empty. Then it's the most that still leaves about 8 recipes that fit the diet, and the
+ * screen says to add a side for the rest.
+ */
+export function plateTarget(all: LibraryRecipe[], meal: MealId, target: number, prefs: DietPrefs): number {
+  const reach = all
+    .filter((r) => r.meals.includes(meal) && fitsDiet(r, prefs))
+    .map((r) => r.cal * MAX_PORTION)
+    .sort((a, b) => b - a);
+  if (!reach.length) return target;
+  const cap = Math.floor(reach[Math.min(MIN_CHOICES, reach.length) - 1] / 10) * 10;
+  return Math.min(target, cap);
 }
 
 /** Recipes for this meal that fit the diet and land within about 12% of the target at a sensible portion. */
