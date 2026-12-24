@@ -100,7 +100,7 @@ const BASE_RECIPES: LibraryRecipe[] = [
     steps: ['Microwave the diced potato 3 minutes to par-cook.', 'Brown potato, pepper and onion in the oil with paprika for 8 minutes.', 'Add sausage until browned, then fry the egg on top.'],
   },
   {
-    id: 'berry-smoothie-bowl', name: 'Berry smoothie bowl', meals: B, cal: 360, protein: 14, carbs: 53, fat: 10, mins: 5, meats: [], contains: ['soy'],
+    id: 'berry-smoothie-bowl', name: 'Berry smoothie bowl', meals: B, cal: 265, protein: 10, carbs: 41, fat: 8, mins: 5, meats: [], contains: ['soy'],
     ingredients: ['140 g frozen mixed berries', '60 g frozen banana', '120 g soy milk', '9 g pumpkin seeds', '10 g rolled oats'],
     steps: ['Blend berries, banana and soy milk until thick.', 'Pour into a bowl and top with seeds and oats.'],
   },
@@ -298,7 +298,7 @@ const BASE_RECIPES: LibraryRecipe[] = [
     steps: ['Marinate chicken in yogurt and spices for at least 15 minutes.', 'Thread on skewers or spread on a tray and broil 10 to 12 minutes.', 'Serve with rice and salad.'],
   },
   {
-    id: 'pork-tenderloin', name: 'Pork tenderloin with roasted potatoes', meals: D, cal: 520, protein: 40, carbs: 49, fat: 18, mins: 35, meats: ['pork'], contains: [],
+    id: 'pork-tenderloin', name: 'Pork tenderloin with roasted potatoes', meals: D, cal: 410, protein: 33, carbs: 39, fat: 14, mins: 35, meats: ['pork'], contains: [],
     ingredients: ['140 g pork tenderloin (raw)', '150 g potato, cubed', '90 g apple, sliced', '9 g olive oil', 'Rosemary, garlic'],
     steps: ['Toss potatoes with half the oil and roast at 425 °F for 10 minutes.', 'Rub pork with rosemary, garlic and the rest of the oil and add with the apple.', 'Roast 18 to 20 minutes until 145 °F inside. Rest 5 minutes and slice.'],
   },
@@ -348,12 +348,12 @@ const BASE_RECIPES: LibraryRecipe[] = [
     steps: ['Soften the onion in the butter, add rice and stir 1 minute.', 'Add broth a ladle at a time, stirring, for about 20 minutes.', 'Brown the mushrooms separately and stir in with the parmesan.'],
   },
   {
-    id: 'tofu-pad-thai', name: 'Tofu pad thai', meals: D, cal: 600, protein: 24, carbs: 73, fat: 24, mins: 25, meats: [], contains: ['egg', 'peanut', 'soy', 'gluten'],
+    id: 'tofu-pad-thai', name: 'Tofu pad thai', meals: D, cal: 550, protein: 35, carbs: 62, fat: 20, mins: 25, meats: [], contains: ['egg', 'peanut', 'soy', 'gluten'],
     ingredients: ['57 g rice noodles (dry)', '115 g firm tofu', '1 egg', '16 g soy sauce + 4 g brown sugar + lime', '105 g bean sprouts', '9 g peanuts, crushed'],
     steps: ['Soak or cook the noodles.', 'Brown the tofu, push aside and scramble the egg.', 'Add noodles, sauce and sprouts and toss 2 minutes.', 'Top with peanuts and lime.'],
   },
   {
-    id: 'chicken-skewers-couscous', name: 'Chicken skewers with couscous', meals: D, cal: 520, protein: 42, carbs: 54, fat: 15, mins: 25, meats: ['chicken'], contains: ['gluten'],
+    id: 'chicken-skewers-couscous', name: 'Chicken skewers with couscous', meals: D, cal: 380, protein: 38, carbs: 35, fat: 10, mins: 25, meats: ['chicken'], contains: ['gluten'],
     ingredients: ['140 g chicken breast (raw), cubed', '120 g bell pepper and 100 g zucchini, chunked', '105 g cooked couscous', '5 g olive oil', 'Lemon, oregano, garlic'],
     steps: ['Toss chicken and vegetables with oil, lemon and herbs.', 'Thread onto skewers and grill or broil 10 to 12 minutes.', 'Serve over couscous.'],
   },
@@ -392,7 +392,7 @@ const BASE_RECIPES: LibraryRecipe[] = [
     ingredients: ['18 g plain rice cakes', '16 g almond butter'], steps: ['Spread and eat.'],
   },
   {
-    id: 'roasted-chickpeas', name: 'Crispy roasted chickpeas', meals: S, cal: 180, protein: 8, carbs: 24, fat: 6, mins: 30, meats: [], contains: [],
+    id: 'roasted-chickpeas', name: 'Crispy roasted chickpeas', meals: S, cal: 130, protein: 6, carbs: 18, fat: 4, mins: 30, meats: [], contains: [],
     ingredients: ['80 g chickpeas, patted dry', '2 g olive oil', 'Paprika, salt'], steps: ['Toss with oil and spices.', 'Roast at 400 °F for 25 minutes, shaking once.'],
   },
   {
