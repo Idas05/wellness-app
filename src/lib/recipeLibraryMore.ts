@@ -1020,7 +1020,7 @@ export const MORE_RECIPES: LibraryRecipe[] = [
   { id: "baked-falafel-bowl", name: "Baked falafel bowl", meals: LD, cal: 580, protein: 22, carbs: 67, fat: 27, mins: 30, meats: [], contains: ["gluten", "sesame"],
     ingredients: ["100 g baked falafel", "120 g cooked quinoa", "60 g cucumber", "60 g cherry tomatoes", "12 g tahini", "8 g lemon juice", "30 g red cabbage"],
     steps: ["Warm the falafel in the oven.", "Bowl quinoa with vegetables.", "Drizzle with tahini thinned with lemon and water."] },
-  { id: "seitan-cheesesteak", name: "Seitan cheesesteak", meals: D, cal: 645, protein: 73, carbs: 59, fat: 13, mins: 20, meats: [], contains: ["milk", "gluten"],
+  { id: "seitan-cheesesteak", name: "Seitan cheesesteak", meals: D, cal: 510, protein: 36, carbs: 51, fat: 17, mins: 20, meats: [], contains: ["milk", "gluten"],
     ingredients: ["80 g seitan", "80 g ciabatta roll", "60 g bell pepper", "50 g onion", "20 g part-skim mozzarella", "5 g olive oil"],
     steps: ["Slice seitan thin and sear with peppers and onion in the oil.", "Pile into the roll and top with cheese; toast until melted."] },
   { id: "greek-yogurt-with-honey-and-walnuts", name: "Greek yogurt with honey and walnuts", meals: S, cal: 185, protein: 19, carbs: 13, fat: 7, mins: 5, meats: [], contains: ["milk", "treenut"], honey: true,

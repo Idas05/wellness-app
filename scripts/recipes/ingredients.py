@@ -38,7 +38,8 @@ add('firm tofu', 144, 15.8, 2.8, 8.7, 'soy', 'extra-firm tofu')
 add('silken tofu', 55, 4.8, 2, 2.7, 'soy', 'silken tofu')
 add('tempeh', 192, 20.3, 7.6, 10.8, 'soy', 'tempeh')
 add('edamame', 121, 11.9, 8.9, 5.2, 'soy', 'shelled edamame')
-add('seitan', 370, 75, 14, 1.9, 'gluten', 'seitan')
+# Prepared seitan, per Matvaretabellen (Norwegian Food Composition Table), "Seitan, wheat gluten". The old 370/75/14/1.9 was dry vital wheat gluten flour.
+add('seitan', 205, 28.4, 4, 7.2, 'gluten', 'seitan')
 
 # ---- Dairy ----
 add('greek yogurt', 59, 10.3, 3.6, 0.4, 'milk', 'nonfat plain Greek yogurt')
