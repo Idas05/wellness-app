@@ -420,7 +420,12 @@ function CheckInCard({
     const n = parseFloat(typed);
     if (!(n > 0)) return;
     const lb = isMetric() ? Math.round(toLb(n) * 10) / 10 : Math.round(n * 10) / 10;
-    if (lb < 60 || lb > 700) return;
+    // Say why nothing saved, so a typo like 17 for 170 isn't silently ignored.
+    if (lb < 60 || lb > 700) {
+      setSavedMsg(`${typed} ${wUnit()} doesn't look right. Enter a weight between ${fmtW(60)} and ${fmtW(700)}.`);
+      setTimeout(() => setSavedMsg(''), 4000);
+      return;
+    }
     haptics.select();
     const next = await saveEntry(today, { ...(todays?.values ?? {}), weight: lb });
     onBody(next);
@@ -476,7 +481,7 @@ function CheckInCard({
           <Text style={styles.checkBtnText}>{todays?.values.weight ? 'Update' : 'Save'}</Text>
         </Pressable>
       </View>
-      {savedMsg ? <Text style={styles.weighSaved}>{savedMsg}</Text> : null}
+      {savedMsg ? <Text style={[styles.weighSaved, !savedMsg.startsWith('Saved') && { color: '#F29E6D' }]}>{savedMsg}</Text> : null}
       {trend && trend.weighIns >= 2 && trend.days >= 1 ? (
         <>
           <Text style={styles.big}>{fmtW(trend.latest)}</Text>
@@ -488,7 +493,7 @@ function CheckInCard({
         </>
       ) : (
         <Text style={styles.line}>
-          {trend ? `${fmtW(trend.latest)} so far. ` : ''}Weigh in at least once a week for 2 weeks and log your food most days, and your calorie target will be checked against how your weight is really moving.
+          {trend ? `${fmtW(trend.latest)} so far. ` : ''}Weigh in at least 3 times over 2 weeks and log your food on 10 of the last 14 days, and your calorie target will be checked against how your weight is really moving.
         </Text>
       )}
       {suggestion ? (
