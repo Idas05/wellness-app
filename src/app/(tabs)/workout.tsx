@@ -1,6 +1,6 @@
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Alert, Platform, Pressable, StyleSheet, Text, TextInput, View, type TextInputProps } from 'react-native';
+import { Alert, Linking, Platform, Pressable, StyleSheet, Text, TextInput, View, type TextInputProps } from 'react-native';
 import { card, colors, Screen } from '../../components/Screen';
 import { TAB_COLORS } from '../../lib/tabs';
 import { RestTimer, restSeconds } from '../../components/RestTimer';
@@ -33,6 +33,10 @@ import { decimalText, digitsText } from '../../lib/numbers';
 import { daysSinceLast, loadEntries, series, type BodyEntry } from '../../lib/body';
 import { themed } from '../../lib/theme';
 import { showW, showWText, toLbText, wUnit } from '../../lib/units';
+
+/** Real coaches showing the move on YouTube, so you can check form before your first set. */
+const openDemo = (exercise: string) =>
+  Linking.openURL(`https://www.youtube.com/results?search_query=${encodeURIComponent(`how to do ${exercise} proper form`)}`);
 
 export default function WorkoutScreen() {
   const [profile, setProfile] = useState<CalorieProfile | null | undefined>(undefined);
@@ -526,6 +530,14 @@ function ExerciseRow({
                 <Text style={styles.smallBtnText}>Remove set</Text>
               </Pressable>
             ) : null}
+            <Pressable
+              onPress={() => openDemo(exercise.name)}
+              accessibilityRole="link"
+              accessibilityLabel={`Watch a demo of ${exercise.name}`}
+              style={[styles.smallBtn, styles.formBtn]}
+            >
+              <Text style={[styles.smallBtnText, { color: colors.link }]}>▶ Watch demo</Text>
+            </Pressable>
             {exercise.alts.length ? (
               <Pressable
                 onPress={() => setPicking((p) => !p)}
@@ -558,18 +570,28 @@ function ExerciseRow({
             <View style={styles.altBox}>
               <Text style={styles.altHead}>Other moves for: {exercise.hits}</Text>
               {exercise.planned ? (
-                <Pressable onPress={() => onSwap(null)} accessibilityRole="button" style={styles.altRow}>
-                  <Text style={styles.altName}>{exercise.planned}</Text>
-                  <Text style={styles.altTag}>Plan's pick</Text>
-                </Pressable>
+                <View style={styles.altRow}>
+                  <Pressable onPress={() => onSwap(null)} accessibilityRole="button" style={styles.altMain}>
+                    <Text style={styles.altName}>{exercise.planned}</Text>
+                    <Text style={styles.altTag}>Plan's pick</Text>
+                  </Pressable>
+                  <Pressable onPress={() => openDemo(exercise.planned!)} accessibilityRole="link" accessibilityLabel={`Watch a demo of ${exercise.planned}`} hitSlop={8} style={styles.altDemo}>
+                    <Text style={styles.altTag}>▶</Text>
+                  </Pressable>
+                </View>
               ) : null}
               {exercise.alts
                 .filter((a) => a !== exercise.planned)
                 .map((a) => (
-                  <Pressable key={a} onPress={() => onSwap(a)} accessibilityRole="button" accessibilityLabel={`Do ${a} instead`} style={styles.altRow}>
-                    <Text style={styles.altName}>{a}</Text>
-                    <Text style={styles.altTag}>Swap ›</Text>
-                  </Pressable>
+                  <View key={a} style={styles.altRow}>
+                    <Pressable onPress={() => onSwap(a)} accessibilityRole="button" accessibilityLabel={`Do ${a} instead`} style={styles.altMain}>
+                      <Text style={styles.altName}>{a}</Text>
+                      <Text style={styles.altTag}>Swap ›</Text>
+                    </Pressable>
+                    <Pressable onPress={() => openDemo(a)} accessibilityRole="link" accessibilityLabel={`Watch a demo of ${a}`} hitSlop={8} style={styles.altDemo}>
+                      <Text style={styles.altTag}>▶</Text>
+                    </Pressable>
+                  </View>
                 ))}
               {doneCount > 0 ? <Text style={styles.note}>Sets you already logged stay with {exercise.name}.</Text> : null}
             </View>
@@ -638,7 +660,9 @@ const styles = themed(() => StyleSheet.create({
   diffOn: { backgroundColor: colors.highlight },
   altBox: { marginTop: 10, borderRadius: 12, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.field, overflow: 'hidden' },
   altHead: { fontSize: 12, fontWeight: '700', color: colors.muted, paddingHorizontal: 12, paddingTop: 10, paddingBottom: 6 },
-  altRow: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 12, paddingHorizontal: 12, borderTopWidth: 1, borderTopColor: colors.line },
+  altRow: { flexDirection: 'row', alignItems: 'center', borderTopWidth: 1, borderTopColor: colors.line },
+  altMain: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 12, paddingLeft: 12, paddingRight: 8 },
+  altDemo: { paddingVertical: 12, paddingHorizontal: 14, borderLeftWidth: 1, borderLeftColor: colors.line },
   altName: { flex: 1, fontSize: 15, fontWeight: '600', color: colors.ink },
   altTag: { fontSize: 13, fontWeight: '700', color: colors.link },
   doneBtn: { backgroundColor: colors.accent, borderColor: colors.accent, marginLeft: 'auto' },
