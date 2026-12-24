@@ -3,7 +3,8 @@ import type { CalorieProfile } from './nutrition';
 import { fmtW, showW, showWText, wUnit } from './units';
 
 export type Goal = 'lose' | 'gain' | 'maintain';
-export type Exercise = { name: string; sets: string; note?: string };
+/** `hits` names the part of the muscle the move is there for, like "Biceps long head". */
+export type Exercise = { name: string; sets: string; hits: string; note?: string };
 export type WorkoutDay = {
   weekday: number; // 0 Sunday … 6 Saturday
   short: string;
@@ -52,65 +53,89 @@ const CARDIO = [
 ];
 
 // Ishan's own split. Every set goes to failure (newer lifters stop a rep or two short).
-type Move = { name: string; sets: string; note?: string };
+// Each day covers every part of the muscles it trains, and `hits` says which part a move is for:
+//   chest: upper, middle, lower · shoulders: front, side, rear · triceps: long, lateral, medial head
+//   back: lats, mid back, upper traps, lower back · biceps: long head, short head, brachialis
+//   quads: outer, inner, front (rectus femoris) · hamstrings: hip hinge and knee bend
+//   glutes: glute max and glute medius · calves: gastrocnemius and soleus · abs: upper, lower, obliques
+// `note` replaces the usual effort line; `tip` is a form cue added after it.
+type Move = { name: string; sets: string; hits: string; note?: string; tip?: string };
 
 const PUSH_A: Move[] = [
-  { name: 'Barbell/DB bench press', sets: '3 × 6–8' },
-  { name: 'Seated DB shoulder press', sets: '2 × 8–10' },
-  { name: 'Incline DB press', sets: '2 × 8–10' },
-  { name: 'Lateral raises', sets: '3 × 12–15' },
-  { name: 'Tricep rope pushdowns', sets: '2 × 10–12' },
-  { name: 'Reverse grip pushdowns', sets: '2 × 12' },
+  { name: 'Barbell/DB bench press', sets: '3 × 6–8', hits: 'Middle chest' },
+  { name: 'Incline DB press', sets: '2 × 8–10', hits: 'Upper chest' },
+  { name: 'Chest dips (lean forward)', sets: '2 × 8–12', hits: 'Lower chest' },
+  { name: 'Seated DB shoulder press', sets: '2 × 8–10', hits: 'Front delts' },
+  { name: 'Lateral raises', sets: '3 × 12–15', hits: 'Side delts' },
+  { name: 'Face pulls', sets: '2 × 15', hits: 'Rear delts' },
+  { name: 'Overhead cable tricep extension', sets: '2 × 10–12', hits: 'Triceps long head' },
+  { name: 'Tricep rope pushdowns', sets: '2 × 10–12', hits: 'Triceps lateral head' },
+  { name: 'Reverse grip pushdowns', sets: '2 × 12', hits: 'Triceps medial head' },
 ];
 const PULL_A: Move[] = [
-  { name: 'Pull-ups / lat pulldown', sets: '3 × 6–8' },
-  { name: 'Iso-lateral row', sets: '2 × 8' },
-  { name: 'Seated cable row', sets: '2 × 10' },
-  { name: 'Zottman curls', sets: '3 × failure' },
-  { name: 'Barbell curl', sets: '2 × 8–10' },
-  { name: 'Hammer curl', sets: '2 × 12' },
+  { name: 'Pull-ups / lat pulldown', sets: '3 × 6–8', hits: 'Lats (width)' },
+  { name: 'Iso-lateral row', sets: '2 × 8', hits: 'Lats (thickness)' },
+  { name: 'Seated cable row', sets: '2 × 10', hits: 'Mid back (rhomboids, mid traps)' },
+  { name: 'Rear delt DB flyes', sets: '2 × 15', hits: 'Rear delts' },
+  { name: 'DB shrugs', sets: '2 × 12–15', hits: 'Upper traps' },
+  { name: 'Back extensions', sets: '2 × 12–15', hits: 'Lower back' },
+  { name: 'Incline DB curl', sets: '2 × 10–12', hits: 'Biceps long head' },
+  { name: 'Barbell curl', sets: '2 × 8–10', hits: 'Biceps short head' },
+  { name: 'Zottman curls', sets: '3 × failure', hits: 'Brachialis and forearms' },
 ];
 const LEGS_A: Move[] = [
-  { name: 'Back squat', sets: '3 × 6–8' },
-  { name: 'Leg press', sets: '2 × 10' },
-  { name: 'Walking lunges', sets: '2 × 10/leg' },
-  { name: 'Leg extensions', sets: '2 × 12–15' },
-  { name: 'Standing calf raises', sets: '3 × 12' },
-  { name: 'Hanging leg raises', sets: '3 × 12–15' },
+  { name: 'Back squat', sets: '3 × 6–8', hits: 'Whole quad and glutes' },
+  { name: 'Leg press', sets: '2 × 10', hits: 'Outer quad (vastus lateralis)', tip: 'Feet low and close together' },
+  { name: 'Walking lunges', sets: '2 × 10/leg', hits: 'Inner quad (teardrop) and glutes' },
+  { name: 'Leg extensions', sets: '2 × 12–15', hits: 'Front of quad (rectus femoris)' },
+  { name: 'Standing calf raises', sets: '3 × 12', hits: 'Upper calf (gastrocnemius)' },
+  { name: 'Seated calf raises', sets: '2 × 15', hits: 'Lower calf (soleus)' },
+  { name: 'Hanging leg raises', sets: '3 × 12–15', hits: 'Lower abs' },
+  { name: 'Weighted decline crunches', sets: '2 × 12–15', hits: 'Upper abs' },
+  { name: 'Cable woodchoppers', sets: '2 × 12/side', hits: 'Obliques' },
 ];
 const PUSH_B: Move[] = [
-  { name: 'Incline barbell press', sets: '3 × 8–10' },
-  { name: 'Machine chest press / dips', sets: '2 × 10–12' },
-  { name: 'Arnold press', sets: '2 × 10' },
-  { name: 'Cable lateral raises', sets: '3 × 15' },
-  { name: 'Cable flyes', sets: '2 × 12–15' },
-  { name: 'Skull crushers', sets: '2 × 10–12' },
+  { name: 'Incline barbell press', sets: '3 × 8–10', hits: 'Upper chest' },
+  { name: 'Machine chest press', sets: '2 × 10–12', hits: 'Middle chest' },
+  { name: 'High-to-low cable flyes', sets: '2 × 12–15', hits: 'Lower chest' },
+  { name: 'Arnold press', sets: '2 × 10', hits: 'Front delts' },
+  { name: 'Cable lateral raises', sets: '3 × 15', hits: 'Side delts' },
+  { name: 'Reverse pec deck', sets: '2 × 15', hits: 'Rear delts' },
+  { name: 'Skull crushers', sets: '2 × 10–12', hits: 'Triceps long head', tip: 'Lower the bar behind your head' },
+  { name: 'Straight-bar pushdowns', sets: '2 × 10–12', hits: 'Triceps lateral head' },
+  { name: 'Single-arm reverse grip pushdowns', sets: '2 × 12/arm', hits: 'Triceps medial head' },
 ];
 const PULL_B: Move[] = [
-  { name: 'Close-grip lat pulldown', sets: '3 × 10' },
-  { name: 'Single-arm DB row', sets: '2 × 10/arm' },
-  { name: 'Chest-supported row', sets: '2 × 12' },
-  { name: 'Reverse pec deck', sets: '2 × 15' },
-  { name: 'Incline DB curl', sets: '2 × 10–12' },
-  { name: 'Cable curl', sets: '2 × 15' },
+  { name: 'Close-grip lat pulldown', sets: '3 × 10', hits: 'Lower lats' },
+  { name: 'Single-arm DB row', sets: '2 × 10/arm', hits: 'Lats (thickness)' },
+  { name: 'Chest-supported row', sets: '2 × 12', hits: 'Mid back (rhomboids, mid traps)' },
+  { name: 'Reverse pec deck', sets: '2 × 15', hits: 'Rear delts' },
+  { name: 'Barbell shrugs', sets: '2 × 12', hits: 'Upper traps' },
+  { name: 'Good mornings', sets: '2 × 10', hits: 'Lower back' },
+  { name: 'Bayesian cable curl', sets: '2 × 12', hits: 'Biceps long head', tip: 'Face away from the cable, arm behind you' },
+  { name: 'Preacher curl', sets: '2 × 10–12', hits: 'Biceps short head' },
+  { name: 'Hammer curl', sets: '2 × 12', hits: 'Brachialis and forearms' },
 ];
 const LEGS_B: Move[] = [
-  { name: 'Romanian deadlift', sets: '3 × 8' },
-  { name: 'Hip thrust (machine or bar)', sets: '2 × 10' },
-  { name: 'Bulgarian split squat', sets: '2 × 8–10/leg' },
-  { name: 'Lying/seated leg curl', sets: '2 × 12' },
-  { name: 'Seated calf raises', sets: '3 × 15' },
-  { name: 'Cable crunches', sets: '3 × 15' },
-  { name: 'Plank', sets: '3 × 45–60 s', note: 'Hold to max' },
+  { name: 'Romanian deadlift', sets: '3 × 8', hits: 'Hamstrings (hip hinge)' },
+  { name: 'Lying/seated leg curl', sets: '2 × 12', hits: 'Hamstrings (knee bend)' },
+  { name: 'Hip thrust (machine or bar)', sets: '2 × 10', hits: 'Glute max' },
+  { name: 'Bulgarian split squat', sets: '2 × 8–10/leg', hits: 'Glutes and quads' },
+  { name: 'Hip abduction machine', sets: '2 × 15', hits: 'Glute medius (side of hip)' },
+  { name: 'Single-leg standing calf raises', sets: '2 × 12/leg', hits: 'Upper calf (gastrocnemius)' },
+  { name: 'Seated calf raises', sets: '3 × 15', hits: 'Lower calf (soleus)' },
+  { name: 'Cable crunches', sets: '3 × 15', hits: 'Upper abs' },
+  { name: 'Reverse crunches', sets: '2 × 12–15', hits: 'Lower abs' },
+  { name: 'Side plank', sets: '2 × 30–45 s/side', hits: 'Obliques', note: 'Hold to max' },
 ];
 
 const WEEK: { title: string; focus: string; moves: Move[] | null }[] = [
   { title: 'Rest', focus: 'Recover: an easy walk and some stretching', moves: null }, // Sunday
   { title: 'Push', focus: 'Push A: chest, shoulders, triceps', moves: PUSH_A },
-  { title: 'Pull', focus: 'Pull A: back, rear shoulders, biceps', moves: PULL_A },
+  { title: 'Pull', focus: 'Pull A: back, traps, rear shoulders, biceps', moves: PULL_A },
   { title: 'Legs', focus: 'Legs A: quads, calves, core', moves: LEGS_A },
   { title: 'Push', focus: 'Push B: chest, shoulders, triceps', moves: PUSH_B },
-  { title: 'Pull', focus: 'Pull B: back, rear shoulders, biceps', moves: PULL_B },
+  { title: 'Pull', focus: 'Pull B: back, traps, rear shoulders, biceps', moves: PULL_B },
   { title: 'Legs', focus: 'Legs B: hamstrings, glutes, calves, core', moves: LEGS_B },
 ];
 // Newer lifters (no or light activity) start with each workout once a week, Mon/Wed/Fri, and stop a rep or two short of failure.
@@ -152,7 +177,7 @@ export function buildWorkoutPlan(p: CalorieProfile): WorkoutPlan {
       title: d.title,
       focus: d.focus,
       // Newer lifters stop short of failure, so "3 × failure" becomes a rep range for them.
-      exercises: d.moves.map((m) => ({ name: m.name, sets: beginner ? m.sets.replace('failure', '10–12') : m.sets, note: m.note ?? effort })),
+      exercises: d.moves.map((m) => ({ name: m.name, sets: beginner ? m.sets.replace('failure', '10–12') : m.sets, hits: m.hits, note: m.note ?? (m.tip ? `${effort} · ${m.tip}` : effort) })),
       cardio: { minutes, what: c.what, setting: c.setting, how: CARDIO_HOW[goal] },
     };
   });
