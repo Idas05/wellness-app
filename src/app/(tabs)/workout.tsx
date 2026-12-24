@@ -32,11 +32,11 @@ import {
 import { decimalText, digitsText } from '../../lib/numbers';
 import { daysSinceLast, loadEntries, series, type BodyEntry } from '../../lib/body';
 import { themed } from '../../lib/theme';
+import { demoUrl } from '../../lib/demos';
 import { showW, showWText, toLbText, wUnit } from '../../lib/units';
 
-/** Real coaches showing the move on YouTube, so you can check form before your first set. */
-const openDemo = (exercise: string) =>
-  Linking.openURL(`https://www.youtube.com/results?search_query=${encodeURIComponent(`how to do ${exercise} proper form`)}`);
+/** A coach showing the move on YouTube, so you can check form before your first set. */
+const openDemo = (exercise: string) => Linking.openURL(demoUrl(exercise));
 
 export default function WorkoutScreen() {
   const [profile, setProfile] = useState<CalorieProfile | null | undefined>(undefined);
